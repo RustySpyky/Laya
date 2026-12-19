@@ -10,9 +10,9 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * The karaoke switch, shared by the lyrics page that flips it and the engine
- * whose [KaraokeProcessor]s act on it. Not saved: coming back to an app that
- * plays every song without its singer, a session after asking for one, would
- * read as broken rather than remembered.
+ * whose [KaraokeProcessor]s act on it. Saved, switch and level both: turning
+ * it on once means sing-along until it is turned off, across tracks and
+ * restarts. (Local patch for Ryan; upstream resets per song.)
  */
 object Karaoke {
     private val _enabled = MutableStateFlow(false)
@@ -34,15 +34,33 @@ object Karaoke {
     @Volatile
     private var track: String? = null
 
+    /** Persists (enabled, level); installed by AppSettings once prefs are open. */
+    @Volatile
+    private var persist: ((Boolean, Float) -> Unit)? = null
+
+    /** Restores the saved switch and level at startup and wires persistence. */
+    fun restore(enabled: Boolean, level: Float, persist: (Boolean, Float) -> Unit) {
+        this.persist = persist
+        _level.value = level.coerceIn(0f, 1f)
+        _enabled.value = enabled
+        if (!enabled) {
+            _unavailable.value = false
+            _neural.value = false
+        }
+        com.music.laya.playback.karaoke.KaraokeStems.wake()
+    }
+
     /**
-     * The song playing is now [id]. Karaoke belongs to one song: a different one
-     * switches it off and lets the last one's separated audio go.
+     * The song playing is now [id]. The switch stays as the user left it; only
+     * the last song's separated audio is let go.
      */
     fun trackChanged(id: String?) {
         if (id == track) return
         track = id
-        if (_enabled.value) setEnabled(false)
+        _neural.value = false
+        _unavailable.value = false
         com.music.laya.playback.karaoke.KaraokeStems.retainOnly(id)
+        com.music.laya.playback.karaoke.KaraokeStems.wake()
     }
     private val _warm = MutableStateFlow(false)
     private val showing = AtomicInt(0)
@@ -74,6 +92,7 @@ object Karaoke {
 
     fun setLevel(value: Float) {
         _level.value = value.coerceIn(0f, 1f)
+        persist?.invoke(_enabled.value, _level.value)
     }
 
     /** The track playing can't have its vocal taken out (mono); see [KaraokeProcessor]. */
@@ -85,6 +104,7 @@ object Karaoke {
             _unavailable.value = false
             _neural.value = false
         }
+        persist?.invoke(_enabled.value, _level.value)
         com.music.laya.playback.karaoke.KaraokeStems.wake()
     }
 

@@ -3359,8 +3359,14 @@ internal fun rememberLyricsTranslation(
     var romanizationState by remember(trackId, translationLanguage, lyrics) {
         mutableStateOf<LyricsTranslationUiState>(LyricsTranslationUiState.Idle)
     }
+    // Local patch: start each track in the saved mode (Original/Romanized/
+    // Translated) instead of always Original; the effect below fetches the
+    // saved version for the new track automatically.
     var lyricsDisplayMode by remember(trackId, translationLanguage, lyrics) {
-        mutableStateOf(LyricsDisplayMode.Original)
+        mutableStateOf(
+            runCatching { LyricsDisplayMode.valueOf(PlayerSettings.lyricsDisplayMode.value) }
+                .getOrDefault(LyricsDisplayMode.Original),
+        )
     }
     val showingTranslation = lyricsDisplayMode == LyricsDisplayMode.Translated
     val showingRomanization = lyricsDisplayMode == LyricsDisplayMode.Romanized
@@ -3394,7 +3400,7 @@ internal fun rememberLyricsTranslation(
         LyricsDisplayMode.Original -> null
     }
     val translationScope = rememberCoroutineScope()
-    val toggleTranslation: () -> Unit = toggleTranslation@{
+    val toggleTranslationInternal: (Boolean) -> Unit = toggleTranslation@{ silent ->
         when (val state = translationState) {
             is LyricsTranslationUiState.Ready -> {
                 lyricsDisplayMode = if (showingTranslation) {
@@ -3402,6 +3408,7 @@ internal fun rememberLyricsTranslation(
                 } else {
                     LyricsDisplayMode.Translated
                 }
+                PlayerSettings.setLyricsDisplayMode(lyricsDisplayMode.name)
                 translationTransition++
                 haptics.play(Haptic.Select)
             }
@@ -3431,23 +3438,27 @@ internal fun rememberLyricsTranslation(
                         is LyricsTranslationResult.Translated -> {
                             translationState = LyricsTranslationUiState.Ready(result.lines)
                             lyricsDisplayMode = LyricsDisplayMode.Translated
+                            PlayerSettings.setLyricsDisplayMode(lyricsDisplayMode.name)
                             translationTransition++
                             haptics.play(Haptic.ToggleOn)
                         }
                         is LyricsTranslationResult.SameLanguage -> {
                             translationState = LyricsTranslationUiState.SameLanguage
-                            PlayerPlatform.host.showMessage(alreadyInLanguageMessage)
+                            // This track only; saved preference stays for the next.
+                            lyricsDisplayMode = LyricsDisplayMode.Original
+                            if (!silent) PlayerPlatform.host.showMessage(alreadyInLanguageMessage)
                         }
                         LyricsTranslationResult.Unavailable -> {
                             translationState = LyricsTranslationUiState.Idle
-                            PlayerPlatform.host.showMessage(translationUnavailableMessage)
+                            lyricsDisplayMode = LyricsDisplayMode.Original
+                            if (!silent) PlayerPlatform.host.showMessage(translationUnavailableMessage)
                         }
                     }
                 }
             }
         }
     }
-    val toggleRomanization: () -> Unit = toggleRomanization@{
+    val toggleRomanizationInternal: (Boolean) -> Unit = toggleRomanization@{ silent ->
         when (val state = romanizationState) {
             is LyricsTranslationUiState.Ready -> {
                 lyricsDisplayMode = if (showingRomanization) {
@@ -3455,6 +3466,7 @@ internal fun rememberLyricsTranslation(
                 } else {
                     LyricsDisplayMode.Romanized
                 }
+                PlayerSettings.setLyricsDisplayMode(lyricsDisplayMode.name)
                 translationTransition++
                 haptics.play(Haptic.Select)
             }
@@ -3484,20 +3496,37 @@ internal fun rememberLyricsTranslation(
                         is LyricsRomanizationResult.Romanized -> {
                             romanizationState = LyricsTranslationUiState.Ready(result.lines)
                             lyricsDisplayMode = LyricsDisplayMode.Romanized
+                            PlayerSettings.setLyricsDisplayMode(lyricsDisplayMode.name)
                             translationTransition++
                             haptics.play(Haptic.ToggleOn)
                         }
                         LyricsRomanizationResult.AlreadyRomanized -> {
                             romanizationState = LyricsTranslationUiState.SameLanguage
-                            PlayerPlatform.host.showMessage(alreadyRomanizedMessage)
+                            lyricsDisplayMode = LyricsDisplayMode.Original
+                            if (!silent) PlayerPlatform.host.showMessage(alreadyRomanizedMessage)
                         }
                         LyricsRomanizationResult.Unavailable -> {
                             romanizationState = LyricsTranslationUiState.Idle
-                            PlayerPlatform.host.showMessage(romanizationUnavailableMessage)
+                            lyricsDisplayMode = LyricsDisplayMode.Original
+                            if (!silent) PlayerPlatform.host.showMessage(romanizationUnavailableMessage)
                         }
                     }
                 }
             }
+        }
+    }
+    val toggleTranslation: () -> Unit = { toggleTranslationInternal(false) }
+    val toggleRomanization: () -> Unit = { toggleRomanizationInternal(false) }
+    // Local patch: a saved Romanized/Translated preference fetches itself for
+    // each new track (silently — no haptics or unavailable popups per song).
+    LaunchedEffect(trackId, translationLanguage, lyrics) {
+        if (lyrics.isNullOrEmpty()) return@LaunchedEffect
+        when (lyricsDisplayMode) {
+            LyricsDisplayMode.Translated ->
+                if (translationState is LyricsTranslationUiState.Idle) toggleTranslationInternal(true)
+            LyricsDisplayMode.Romanized ->
+                if (romanizationState is LyricsTranslationUiState.Idle) toggleRomanizationInternal(true)
+            LyricsDisplayMode.Original -> Unit
         }
     }
     // The one line that sits above the scrubber while the lyrics are open: which

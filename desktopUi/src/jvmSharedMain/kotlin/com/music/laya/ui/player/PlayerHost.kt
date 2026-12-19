@@ -279,6 +279,8 @@ interface PlayerSettingsSource {
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val translationLanguage: StateFlow<String>
+    /** Saved lyrics version: "Original", "Romanized" or "Translated" (local patch). */
+    val lyricsDisplayMode: StateFlow<String>
     val versionAlignmentInProgress: StateFlow<Boolean>
 
     /** How a music video fills the theater or the full screen — the aspect button, remembered. */
@@ -288,6 +290,7 @@ interface PlayerSettingsSource {
     fun setVideoScale(value: VideoScale)
     fun setLyricsOffsetMs(value: Int)
     fun setReverbEnabled(value: Boolean)
+    fun setLyricsDisplayMode(value: String)
 }
 
 /** The player's name for the installed host's settings, read where AppSettings used to be. */

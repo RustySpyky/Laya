@@ -259,6 +259,7 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
     override val spotifyCanvasAutoHide = MutableStateFlow(true)
     override val syncedLyrics = MutableStateFlow(true)
     override val translationLanguage = MutableStateFlow("")
+    override val lyricsDisplayMode = MutableStateFlow(persistence.string(KEY_LYRICS_DISPLAY_MODE, "Original"))
     override val versionAlignmentInProgress = MutableStateFlow(false)
 
     override fun setLastPlayerScreen(value: LastPlayerScreen) {
@@ -274,6 +275,11 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
 
     override fun setReverbEnabled(value: Boolean) = DesktopReverbSettings.setEnabled(value)
 
+    override fun setLyricsDisplayMode(value: String) {
+        lyricsDisplayMode.value = value
+        persistence.saveString(KEY_LYRICS_DISPLAY_MODE, value)
+    }
+
     // Android's key, as the rest of these.
     override val videoScale = MutableStateFlow(VideoScale.named(persistence.string(KEY_VIDEO_SCALE, "")))
 
@@ -285,6 +291,7 @@ internal object DesktopPlayerSettings : PlayerSettingsSource {
     private const val KEY_LAST_SCREEN = "last_player_screen"
     private const val KEY_VIDEO_SCALE = "video_scale"
     private const val KEY_LYRICS_OFFSET = "lyrics_offset_ms"
+    private const val KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode"
 }
 
 /** Which glyph a mixer gets, from the only thing Java Sound says about it: its name. */

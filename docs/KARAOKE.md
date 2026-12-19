@@ -18,19 +18,17 @@ The disc wears a sing-along mic and lights up while karaoke is on. A tap
 switches it. It shows a spinning ring while the song's vocal is still being
 prepared, and the song keeps its voice until then.
 
-**One song at a time.** Karaoke switches off whenever the track changes. A
-repeat of the same song doesn't count as a change. The next song starts with
-its voice, and the mic is a tap away.
+**Remembered.** (Local patch.) Karaoke stays on across track changes and
+restarts until it is switched off, and the vocal level is saved too.
 
 **Vocal level.** Holding the mic grows the disc itself upward into a capsule
 that shows how much of the vocal is taken out, from 0% (vocal untouched) to
 100% (all of it). The same finger drags it up or down without lifting. Holding
 while off switches karaoke on as well. The capsule stays for 2.5 s for another
 tap or drag, then shrinks back into the disc. The level glides, so dragging it
-mid-song doesn't zipper. Like the switch, it is not saved. The desktop song menu shows the level next to
+mid-song doesn't zipper. Like the switch, it is saved. The desktop song menu shows the level next to
 **Sing along**, and TV has the switch only. Every control flips the same switch
-(`shared/.../playback/Karaoke.kt`). The switch is **not saved**, so karaoke is
-off again after a restart.
+(`shared/.../playback/Karaoke.kt`).
 
 ## How it works
 

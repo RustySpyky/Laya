@@ -301,6 +301,8 @@ interface PlayerSettingsSource {
     val spotifyCanvasAutoHide: StateFlow<Boolean>
     val syncedLyrics: StateFlow<Boolean>
     val translationLanguage: StateFlow<String>
+    /** Saved lyrics version: "Original", "Romanized" or "Translated" (local patch). */
+    val lyricsDisplayMode: StateFlow<String>
     val versionAlignmentInProgress: StateFlow<Boolean>
     /** AutoMix's artwork transitions, both opt-in under AutoMix itself. */
     val autoMixArtwork: StateFlow<AutoMixArtworkPreferences> get() = AppSettings.autoMixArtwork
@@ -308,6 +310,7 @@ interface PlayerSettingsSource {
     fun setLastPlayerScreen(value: LastPlayerScreen)
     fun setLyricsOffsetMs(value: Int)
     fun setReverbEnabled(value: Boolean)
+    fun setLyricsDisplayMode(value: String)
 }
 
 /** The player's name for the installed host's settings, read where AppSettings used to be. */

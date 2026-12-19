@@ -2,7 +2,7 @@ name: macOS arm64 DMG
 
 on:
   push:
-    branches: [development]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:

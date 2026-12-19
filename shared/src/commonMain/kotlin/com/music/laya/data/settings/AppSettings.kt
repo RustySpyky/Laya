@@ -551,6 +551,13 @@ object AppSettings {
     val translationLanguage = MutableStateFlow("")
 
     /**
+     * Which lyrics version the panel shows: "Original", "Romanized" or
+     * "Translated". Saved (local patch) so the choice survives tracks and
+     * restarts; upstream resets to Original per track.
+     */
+    val lyricsDisplayMode = MutableStateFlow("Original")
+
+    /**
      * Plays a looping video behind the cover art on the player when one is
      * published for the track — Spotify's Canvas, Apple's motion artwork.
      *
@@ -1050,6 +1057,13 @@ object AppSettings {
         equalizerBands.value = readEqualizerBands()
         equalizerPreset.value = EqualizerPreset.matching(equalizerBands.value)
         reverbEnabled.value = prefs.getBoolean(KEY_REVERB_ENABLED, false)
+        com.music.laya.playback.Karaoke.restore(
+            enabled = prefs.getBoolean(KEY_KARAOKE_ENABLED, false),
+            level = prefs.getFloat(KEY_KARAOKE_LEVEL, 1f),
+        ) { enabled, level ->
+            prefs.edit().putBoolean(KEY_KARAOKE_ENABLED, enabled).apply()
+            prefs.edit().putFloat(KEY_KARAOKE_LEVEL, level).apply()
+        }
         reverb.value = ReverbSettings.decode(prefs.getString(KEY_REVERB, null))
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = runCatching {
@@ -1091,6 +1105,7 @@ object AppSettings {
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
             .coerceIn(MIN_LYRICS_OFFSET_MS, MAX_LYRICS_OFFSET_MS)
         translationLanguage.value = prefs.getString(KEY_TRANSLATION_LANGUAGE, "").orEmpty()
+        lyricsDisplayMode.value = prefs.getString(KEY_LYRICS_DISPLAY_MODE, "Original").orEmpty()
         if (highPerformanceMode.value) {
             reduceAnimation.value = false
             reduceDynamicBlur.value = false
@@ -1620,6 +1635,11 @@ object AppSettings {
     fun setTranslationLanguage(value: String) {
         translationLanguage.value = value
         prefs.edit().putString(KEY_TRANSLATION_LANGUAGE, value).apply()
+    }
+
+    fun setLyricsDisplayMode(value: String) {
+        lyricsDisplayMode.value = value
+        prefs.edit().putString(KEY_LYRICS_DISPLAY_MODE, value).apply()
     }
 
     fun setSyncedLyrics(value: Boolean) {
@@ -2390,6 +2410,8 @@ object AppSettings {
     private const val KEY_EQ_BALANCE = "equalizer_balance"
     private const val KEY_EQ_BANDS = "equalizer_bands"
     private const val KEY_REVERB_ENABLED = "reverb_enabled"
+    private const val KEY_KARAOKE_ENABLED = "karaoke_enabled"
+    private const val KEY_KARAOKE_LEVEL = "karaoke_level"
     private const val KEY_REVERB = "reverb"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"
@@ -2427,6 +2449,7 @@ object AppSettings {
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"
     private const val KEY_TRANSLATION_LANGUAGE = "translation_language"
+    private const val KEY_LYRICS_DISPLAY_MODE = "lyrics_display_mode"
     private const val KEY_ANIMATED_CANVAS = "animated_canvas"
     private const val KEY_CANVAS_OVER_CELLULAR = "canvas_over_cellular"
     private const val KEY_SPOTIFY_CANVAS_AUTO_HIDE = "spotify_canvas_auto_hide"
