@@ -842,6 +842,7 @@ class DesktopPlaybackEngine(
     private val versionStreams = java.util.concurrent.ConcurrentHashMap<String, DesktopStream>()
     private var upcoming: Track? = null
     private var speedProcessor: DesktopAudioSpeed? = null
+    private var pitchProcessor: DesktopPitchShift? = null
     /** One widener per side of a mix, because widening is a property of a track. */
     private var spatial: DesktopSpatialAudio? = null
     private var spatialIncoming: DesktopSpatialAudio? = null
@@ -1271,9 +1272,17 @@ class DesktopPlaybackEngine(
     }
 
     private fun stretch(samples: FloatArray, count: Int): Pair<FloatArray, Int> {
-        val processor = speedProcessor ?: return samples to count
+        // Transpose first (duration preserved), then the listener's speed.
+        var input = samples
+        var inputCount = count
+        pitchProcessor?.let { pitch ->
+            pitch.semitones = Karaoke.transpose.value
+            input = pitch.process(input, inputCount)
+            inputCount = pitch.outputCount
+        }
+        val processor = speedProcessor ?: return input to inputCount
         processor.speed = playbackSpeed
-        val out = processor.process(samples, count)
+        val out = processor.process(input, inputCount)
         return out to processor.outputCount
     }
 
@@ -1330,6 +1339,7 @@ class DesktopPlaybackEngine(
         nextSong = null
         fadeRemaining = 0
         speedProcessor?.reset()
+        pitchProcessor?.reset()
         // Where the incoming track really is, not where it starts. Published as
         // its start left the scrubber and the lyrics a whole fade behind the
         // audio, which only a manual seek could put right.
@@ -1584,6 +1594,7 @@ class DesktopPlaybackEngine(
         sink.gain = volume
         framesWritten = sink.framesPlayed()
         speedProcessor = DesktopAudioSpeed(sink.format.channels, sink.format.sampleRate)
+        pitchProcessor = DesktopPitchShift(sink.format.channels, sink.format.sampleRate)
         spatial = DesktopSpatialAudio(sink.format.channels, sink.format.sampleRate)
         spatialIncoming = DesktopSpatialAudio(sink.format.channels, sink.format.sampleRate)
         equalizer.configure(sink.format.channels, sink.format.sampleRate)
@@ -1621,6 +1632,7 @@ class DesktopPlaybackEngine(
 
     private fun buildChain() {
         speedProcessor = DesktopAudioSpeed(sink.format.channels, sink.format.sampleRate)
+        pitchProcessor = DesktopPitchShift(sink.format.channels, sink.format.sampleRate)
         spatial = DesktopSpatialAudio(sink.format.channels, sink.format.sampleRate)
         spatialIncoming = DesktopSpatialAudio(sink.format.channels, sink.format.sampleRate)
         equalizer.configure(sink.format.channels, sink.format.sampleRate)
@@ -1671,6 +1683,7 @@ class DesktopPlaybackEngine(
         sink.flush()
         framesWritten = sink.framesPlayed()
         speedProcessor?.reset()
+        pitchProcessor?.reset()
         spatial?.reset()
         spatialIncoming?.reset()
         // A seek is not a continuous signal, so the filters are cleared rather than left ringing
@@ -2149,7 +2162,7 @@ class DesktopPlaybackEngine(
             outputApi = sink.outputApi.takeIf { sink.isOpen },
             // Exclusive alone is not enough: anything that touches the samples on the way breaks it.
             bitPerfect = sink.isExclusive && volume == 1f && playbackSpeed == 1f && !equalizerEnabled &&
-                !reverb.isEnabled && !karaokeEnabled && !spatialEnabled && decoded?.sampleRate == out.sampleRate,
+                !reverb.isEnabled && !karaokeEnabled && Karaoke.transpose.value == 0 && !spatialEnabled && decoded?.sampleRate == out.sampleRate,
             bufferBytes = sink.bufferBytes,
             equalizerEnabled = equalizerEnabled,
             reverbEnabled = reverb.isEnabled,

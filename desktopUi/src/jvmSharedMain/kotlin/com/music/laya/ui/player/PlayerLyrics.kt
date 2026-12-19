@@ -1631,6 +1631,7 @@ internal fun KaraokeToggleButton(enabled: Boolean) {
     val on by Karaoke.enabled.collectAsStateWithLifecycle()
     val mono by Karaoke.unavailable.collectAsStateWithLifecycle()
     val level by Karaoke.level.collectAsStateWithLifecycle()
+    val transpose by Karaoke.transpose.collectAsStateWithLifecycle()
     val neural by Karaoke.neural.collectAsStateWithLifecycle()
     val cast by PlayerPlatform.host.castState.collectAsStateWithLifecycle()
     val watch by PlayerPlatform.host.watchOutput.collectAsStateWithLifecycle()
@@ -1784,15 +1785,26 @@ internal fun KaraokeToggleButton(enabled: Boolean) {
                 alignment = Alignment.BottomCenter,
                 onDismissRequest = { expanded = false },
             ) {
-                KaraokeLevelCapsule(
-                    level = level,
-                    grown = grown,
-                    tint = tint,
-                    onLevel = {
-                        Karaoke.setLevel(it)
-                        touched++
-                    },
-                )
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    KaraokeLevelCapsule(
+                        level = level,
+                        grown = grown,
+                        tint = tint,
+                        onLevel = {
+                            Karaoke.setLevel(it)
+                            touched++
+                        },
+                    )
+                    KaraokeTransposeCapsule(
+                        semitones = transpose,
+                        grown = grown,
+                        tint = tint,
+                        onTranspose = {
+                            Karaoke.setTranspose(it)
+                            touched++
+                        },
+                    )
+                }
             }
         }
     }
@@ -1855,6 +1867,57 @@ private fun KaraokeLevelCapsule(level: Float, grown: Float, tint: Color, onLevel
                 modifier = Modifier.size(19.dp),
             )
         }
+    }
+}
+
+/**
+ * Transpose capsule beside the vocal capsule: -6..+6 semitones, centre is 0.
+ * Drag or tap; the value is saved like the vocal level. (Local patch.)
+ */
+@Composable
+private fun KaraokeTransposeCapsule(semitones: Int, grown: Float, tint: Color, onTranspose: (Int) -> Unit) {
+    val height = KARAOKE_DISC + (KARAOKE_CAPSULE_HEIGHT - KARAOKE_DISC) * grown
+    fun semitonesAt(y: Float, height: Int) =
+        ((1f - y / height) * 12f - 6f).roundToInt().coerceIn(-6, 6)
+    val fraction = (semitones + 6) / 12f
+    Box(
+        modifier = Modifier
+            .width(KARAOKE_DISC)
+            .height(height)
+            .clip(RoundedCornerShape(KARAOKE_DISC / 2))
+            .background(Color.Black.copy(alpha = 0.42f * grown))
+            .background(LocalPlayerTint.current.copy(alpha = 0.34f))
+            .pointerInput(Unit) {
+                detectTapGestures { onTranspose(semitonesAt(it.y, size.height)) }
+            }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures { change, _ ->
+                    change.consume()
+                    onTranspose(semitonesAt(change.position.y, size.height))
+                }
+            }
+            .semantics {
+                contentDescription = "Transpose"
+                progressBarRangeInfo = ProgressBarRangeInfo(semitones.toFloat(), -6f..6f)
+                setProgress { onTranspose(it.roundToInt()); true }
+            },
+    ) {
+        Box(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .fillMaxHeight(fraction * grown)
+                .background(LocalPlayerTint.current.copy(alpha = 0.92f)),
+        )
+        Text(
+            text = if (semitones > 0) "+$semitones" else "$semitones",
+            style = TextStyle(fontSize = 10.sp, fontWeight = FontWeight.SemiBold),
+            color = if (fraction > 0.88f) Color.Black.copy(alpha = 0.7f) else LocalPlayerTint.current,
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .padding(top = 9.dp)
+                .graphicsLayer { alpha = ((grown - 0.6f) / 0.4f).coerceIn(0f, 1f) },
+        )
     }
 }
 

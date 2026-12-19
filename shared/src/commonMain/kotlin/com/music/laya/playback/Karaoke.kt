@@ -18,6 +18,7 @@ object Karaoke {
     private val _enabled = MutableStateFlow(false)
     private val _unavailable = MutableStateFlow(false)
     private val _level = MutableStateFlow(1f)
+    private val _transpose = MutableStateFlow(0)
     private val _neural = MutableStateFlow(false)
 
     /**
@@ -36,12 +37,13 @@ object Karaoke {
 
     /** Persists (enabled, level); installed by AppSettings once prefs are open. */
     @Volatile
-    private var persist: ((Boolean, Float) -> Unit)? = null
+    private var persist: ((Boolean, Float, Int) -> Unit)? = null
 
     /** Restores the saved switch and level at startup and wires persistence. */
-    fun restore(enabled: Boolean, level: Float, persist: (Boolean, Float) -> Unit) {
+    fun restore(enabled: Boolean, level: Float, transpose: Int = 0, persist: (Boolean, Float, Int) -> Unit) {
         this.persist = persist
         _level.value = level.coerceIn(0f, 1f)
+        _transpose.value = transpose.coerceIn(-6, 6)
         _enabled.value = enabled
         if (!enabled) {
             _unavailable.value = false
@@ -92,7 +94,15 @@ object Karaoke {
 
     fun setLevel(value: Float) {
         _level.value = value.coerceIn(0f, 1f)
-        persist?.invoke(_enabled.value, _level.value)
+        persist?.invoke(_enabled.value, _level.value, _transpose.value)
+    }
+
+    /** Transpose in semitones, -6..+6 — the capsule beside the vocal slider. Saved like the rest. */
+    val transpose: StateFlow<Int> = _transpose
+
+    fun setTranspose(value: Int) {
+        _transpose.value = value.coerceIn(-6, 6)
+        persist?.invoke(_enabled.value, _level.value, _transpose.value)
     }
 
     /** The track playing can't have its vocal taken out (mono); see [KaraokeProcessor]. */
@@ -104,7 +114,7 @@ object Karaoke {
             _unavailable.value = false
             _neural.value = false
         }
-        persist?.invoke(_enabled.value, _level.value)
+        persist?.invoke(_enabled.value, _level.value, _transpose.value)
         com.music.laya.playback.karaoke.KaraokeStems.wake()
     }
 
