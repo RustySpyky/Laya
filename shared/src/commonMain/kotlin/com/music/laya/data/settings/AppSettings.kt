@@ -1060,11 +1060,9 @@ object AppSettings {
         com.music.laya.playback.Karaoke.restore(
             enabled = prefs.getBoolean(KEY_KARAOKE_ENABLED, false),
             level = prefs.getFloat(KEY_KARAOKE_LEVEL, 1f),
-            transpose = prefs.getInt(KEY_KARAOKE_TRANSPOSE, 0),
-        ) { enabled, level, transpose ->
+        ) { enabled, level ->
             prefs.edit().putBoolean(KEY_KARAOKE_ENABLED, enabled).apply()
             prefs.edit().putFloat(KEY_KARAOKE_LEVEL, level).apply()
-            prefs.edit().putInt(KEY_KARAOKE_TRANSPOSE, transpose).apply()
         }
         reverb.value = ReverbSettings.decode(prefs.getString(KEY_REVERB, null))
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
@@ -2414,7 +2412,6 @@ object AppSettings {
     private const val KEY_REVERB_ENABLED = "reverb_enabled"
     private const val KEY_KARAOKE_ENABLED = "karaoke_enabled"
     private const val KEY_KARAOKE_LEVEL = "karaoke_level"
-    private const val KEY_KARAOKE_TRANSPOSE = "karaoke_transpose"
     private const val KEY_REVERB = "reverb"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"

@@ -37,13 +37,14 @@ object Karaoke {
 
     /** Persists (enabled, level); installed by AppSettings once prefs are open. */
     @Volatile
-    private var persist: ((Boolean, Float, Int) -> Unit)? = null
+    private var persist: ((Boolean, Float) -> Unit)? = null
 
-    /** Restores the saved switch and level at startup and wires persistence. */
-    fun restore(enabled: Boolean, level: Float, transpose: Int = 0, persist: (Boolean, Float, Int) -> Unit) {
+    /** Restores the saved switch and level at startup and wires persistence.
+     * Transpose is per-song, never saved: it starts at 0 every launch. */
+    fun restore(enabled: Boolean, level: Float, persist: (Boolean, Float) -> Unit) {
         this.persist = persist
         _level.value = level.coerceIn(0f, 1f)
-        _transpose.value = transpose.coerceIn(-6, 6)
+        _transpose.value = 0
         _enabled.value = enabled
         if (!enabled) {
             _unavailable.value = false
@@ -53,12 +54,15 @@ object Karaoke {
     }
 
     /**
-     * The song playing is now [id]. The switch stays as the user left it; only
-     * the last song's separated audio is let go.
+     * The song playing is now [id]. The switch and level stay as the user left
+     * them; transpose is per-song (a correction for this track's key, and at a
+     * party the next singer differs), so it resets to 0. The last song's
+     * separated audio is let go.
      */
     fun trackChanged(id: String?) {
         if (id == track) return
         track = id
+        _transpose.value = 0
         _neural.value = false
         _unavailable.value = false
         com.music.laya.playback.karaoke.KaraokeStems.retainOnly(id)
@@ -94,15 +98,15 @@ object Karaoke {
 
     fun setLevel(value: Float) {
         _level.value = value.coerceIn(0f, 1f)
-        persist?.invoke(_enabled.value, _level.value, _transpose.value)
+        persist?.invoke(_enabled.value, _level.value)
     }
 
-    /** Transpose in semitones, -6..+6 — the capsule beside the vocal slider. Saved like the rest. */
+    /** Transpose in semitones, -6..+6 — the capsule beside the vocal slider.
+     * Per-song only: reset on track change, never persisted. */
     val transpose: StateFlow<Int> = _transpose
 
     fun setTranspose(value: Int) {
         _transpose.value = value.coerceIn(-6, 6)
-        persist?.invoke(_enabled.value, _level.value, _transpose.value)
     }
 
     /** The track playing can't have its vocal taken out (mono); see [KaraokeProcessor]. */
@@ -114,7 +118,7 @@ object Karaoke {
             _unavailable.value = false
             _neural.value = false
         }
-        persist?.invoke(_enabled.value, _level.value, _transpose.value)
+        persist?.invoke(_enabled.value, _level.value)
         com.music.laya.playback.karaoke.KaraokeStems.wake()
     }
 
