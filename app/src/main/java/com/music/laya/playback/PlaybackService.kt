@@ -7462,14 +7462,16 @@ class PlaybackService : MediaLibraryService() {
                 .collect { applyReverb() }
         }
         scope.launch {
-            combine(
+            // Six flows exceed combine's typed overloads; explicit <Any, _>
+            // like the equaliser combine below.
+            combine<Any, Boolean>(
                 AppSettings.reverbEnabled,
                 AppSettings.equalizerEnabled,
                 Karaoke.enabled,
                 Karaoke.transpose,
                 AppSettings.independentVolume,
                 AppSettings.appVolume,
-            ) { _, _, _, _, _, _ -> effectsNeedPcm() }
+            ) { effectsNeedPcm() }
                 .distinctUntilChanged()
                 .collect { decodeIfBitstream() }
         }
