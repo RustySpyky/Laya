@@ -101,6 +101,8 @@ class AndroidPlayerHost(context: Context) : PlayerHost {
 
     override val musicVideoSupported: Boolean get() = true
 
+    override val karaokeTransposeAvailable: Boolean get() = true
+
     @Composable
     override fun MiniPlayerVideo(videoId: String, modifier: Modifier) {
         val wanted by AppSettings.miniPlayerVideo.collectAsStateWithLifecycle()

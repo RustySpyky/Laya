@@ -631,7 +631,7 @@ class PartySync(
     private fun setRate(exo: Player, rate: Float) {
         if (rate == partyRate) return
         partyRate = rate
-        exo.setPlaybackSpeed(rate)
+        exo.setSpeedPreservingTranspose(rate)
     }
 
     /**

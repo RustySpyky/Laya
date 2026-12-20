@@ -159,6 +159,12 @@ interface PlayerHost {
      */
     val bitPerfectReady: StateFlow<Boolean> get() = NoBitPerfect
 
+    /**
+     * Whether this platform's engine applies karaoke transpose. False hides
+     * the transpose capsule rather than offering a slider that does nothing.
+     */
+    val karaokeTransposeAvailable: Boolean get() = false
+
     /** The output drawer opening: look for a watch in reach again. */
     fun refreshWatchOutput() = Unit
 

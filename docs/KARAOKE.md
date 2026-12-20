@@ -21,6 +21,12 @@ prepared, and the song keeps its voice until then.
 **Remembered.** (Local patch.) Karaoke stays on across track changes and
 restarts until it is switched off, and the vocal level is saved too.
 
+**Transpose.** (Local patch.) On Android phone/tablet and desktop, a second
+capsule beside the vocal level transposes -6..+6 semitones. It is per-song:
+reset to 0 on every track change and never saved, unlike the switch and level.
+On Android it rides Media3 playback-parameter pitch downstream of vocal
+removal (Sonic on 16-bit output, AudioTrack params on float output).
+
 **Vocal level.** Holding the mic grows the disc itself upward into a capsule
 that shows how much of the vocal is taken out, from 0% (vocal untouched) to
 100% (all of it). The same finger drags it up or down without lifting. Holding

@@ -2375,7 +2375,7 @@ class PlaybackService : MediaLibraryService() {
             // The listener's speed, not the active player's: straight after an
             // Advanced Automix blend the active player is still easing off its
             // beatmatch stretch, and copying that would keep it for good.
-            standbyPlayer.setPlaybackSpeed(effectivePlaybackSpeed())
+            standbyPlayer.setSpeedPreservingTranspose(effectivePlaybackSpeed())
             standbyPlayer.volume = 0f
             standbyPlayer.setMediaItems(newItems, currentIndex, alignedStartPos)
             spareLoudness().track(mediaId, nextMediaIdOf(standbyPlayer))
@@ -7026,7 +7026,7 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun applySettings(player: ExoPlayer) {
         player.skipSilenceEnabled = effectiveSkipSilence()
-        player.setPlaybackSpeed(effectivePlaybackSpeed())
+        player.setSpeedPreservingTranspose(effectivePlaybackSpeed())
         // Restore persisted shuffle and repeat states on startup. Assign both
         // values: Android can destroy and recreate the service while retaining
         // this process, so QueueShuffle's process-wide object may still hold
@@ -7435,7 +7435,7 @@ class PlaybackService : MediaLibraryService() {
                 .distinctUntilChanged()
                 .collect { speed ->
                 if (crossfade?.isTransitioning() == true) return@collect
-                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setPlaybackSpeed(speed) }
+                crossfade?.applyPlaybackSpeed(speed) ?: eachPlayer { it.setSpeedPreservingTranspose(speed) }
             }
         }
         scope.launch {
@@ -7466,9 +7466,10 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.reverbEnabled,
                 AppSettings.equalizerEnabled,
                 Karaoke.enabled,
+                Karaoke.transpose,
                 AppSettings.independentVolume,
                 AppSettings.appVolume,
-            ) { _, _, _, _, _ -> effectsNeedPcm() }
+            ) { _, _, _, _, _, _ -> effectsNeedPcm() }
                 .distinctUntilChanged()
                 .collect { decodeIfBitstream() }
         }
@@ -7482,6 +7483,14 @@ class PlaybackService : MediaLibraryService() {
             Karaoke.level.collect { level ->
                 karaokeA.setLevel(level)
                 karaokeB.setLevel(level)
+            }
+        }
+        scope.launch {
+            // Transpose is per-song: Karaoke.trackChanged resets it to 0, and
+            // this collector lands that reset (and every slider move) on both
+            // players, preserving each one's speed for crossfade beatmatching.
+            Karaoke.transpose.collect {
+                eachPlayer { player -> player.applyTransposePreservingSpeed() }
             }
         }
         scope.launch {
@@ -7566,6 +7575,7 @@ class PlaybackService : MediaLibraryService() {
     /** Read on the playback thread by [PrecisionAudioSink]: StateFlow values only. */
     private fun effectsNeedPcm(): Boolean =
         AppSettings.reverbEnabled.value || AppSettings.equalizerEnabled.value || Karaoke.enabled.value ||
+            Karaoke.transpose.value != 0 ||
             // "In-app volume" below full: a bitstream's level can't be turned down, its decoded PCM can.
             AppSettings.appGain() < 1f
 

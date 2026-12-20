@@ -521,7 +521,7 @@ class CrossfadeController(
         // gain-notch wrapper restarted for every slider emission and sounded
         // like repeated stalls while dragging.
         for (player in listOf(active(), standby()).distinct()) {
-            player.setPlaybackSpeed(speed)
+            player.setSpeedPreservingTranspose(speed)
         }
     }
 
@@ -1200,7 +1200,7 @@ class CrossfadeController(
         // Stacks on top of the listener's speed control rather than replacing
         // it, so a beatmatched transition and "play everything at 1.25x" don't
         // fight each other. Undone in [finish].
-        into.setPlaybackSpeed((effectivePlaybackSpeed() * incomingPlaybackRate).toFloat())
+        into.setSpeedPreservingTranspose((effectivePlaybackSpeed() * incomingPlaybackRate).toFloat())
         into.volume = 0f
         val setNanos0 = SystemClock.elapsedRealtimeNanos()
         into.setMediaItems(items, nextIndex, incomingCueTimeMs)
@@ -1390,7 +1390,7 @@ class CrossfadeController(
         // on the incoming tempo.
         if (ramp.pending) {
             ramp.finish()
-            out.setPlaybackSpeed((effectivePlaybackSpeed() * outgoingPlaybackRate).toFloat())
+            out.setSpeedPreservingTranspose((effectivePlaybackSpeed() * outgoingPlaybackRate).toFloat())
         }
         outgoingAnalysis = out.currentMediaItem?.let(analysisFor) ?: TrackAnalysis()
         incomingAnalysis = into.currentMediaItem?.let(analysisFor) ?: TrackAnalysis()
@@ -1864,7 +1864,7 @@ class CrossfadeController(
         // the session: a hold left on it would pause every track at its end.
         player.pauseAtEndOfMediaItems = false
         player.volume = 1f
-        player.setPlaybackSpeed(effectivePlaybackSpeed())
+        player.setSpeedPreservingTranspose(effectivePlaybackSpeed())
     }
 
     // ---- Numbers ------------------------------------------------------------
@@ -1937,7 +1937,7 @@ class CrossfadeController(
             incomingPlaybackRate = incomingPlaybackRate,
             errorSeconds = phaseError(out, into),
         )
-        if (!speed.isNaN()) into.setPlaybackSpeed(speed)
+        if (!speed.isNaN()) into.setSpeedPreservingTranspose(speed)
     }
 
     private fun incomingBaseSpeed(): Float = (effectivePlaybackSpeed() * incomingPlaybackRate).toFloat()
@@ -1970,7 +1970,7 @@ class CrossfadeController(
      */
     private fun beginEase(player: ExoPlayer, rate: Double, analysis: TrackAnalysis) {
         if (!ease.begin(rate, analysis, player.currentPosition)) {
-            player.setPlaybackSpeed(effectivePlaybackSpeed())
+            player.setSpeedPreservingTranspose(effectivePlaybackSpeed())
             return
         }
         easeItemIndex = player.currentMediaItemIndex
@@ -2016,7 +2016,7 @@ class CrossfadeController(
     private fun rampOutgoing(out: ExoPlayer) {
         val rate = ramp.due(out.currentPosition, outgoingPlaybackRate)
         if (rate.isNaN()) return
-        out.setPlaybackSpeed((effectivePlaybackSpeed() * rate).toFloat())
+        out.setSpeedPreservingTranspose((effectivePlaybackSpeed() * rate).toFloat())
     }
 
     /** Puts the easing player on the listener's own speed and forgets it. Idempotent. */
@@ -2029,7 +2029,7 @@ class CrossfadeController(
             softSpeedJob?.cancel()
             softSpeedJob = null
             player.volume = 1f
-            player.setPlaybackSpeed(effectivePlaybackSpeed())
+            player.setSpeedPreservingTranspose(effectivePlaybackSpeed())
         }
     }
 
@@ -2043,7 +2043,7 @@ class CrossfadeController(
     private fun setPlaybackSpeedClickless(player: ExoPlayer, target: Float) {
         if (abs(player.playbackParameters.speed - target) < SPEED_CHANGE_EPSILON) return
         if (!player.isPlaying || player !== active() || player.volume <= 0f) {
-            player.setPlaybackSpeed(target)
+            player.setSpeedPreservingTranspose(target)
             return
         }
         softSpeedJob?.cancel()
@@ -2054,7 +2054,7 @@ class CrossfadeController(
                     player.volume = level * (1f - step.toFloat() / SPEED_NOTCH_STEPS)
                     delay(SPEED_NOTCH_STEP_MS)
                 }
-                player.setPlaybackSpeed(target)
+                player.setSpeedPreservingTranspose(target)
                 delay(SPEED_NOTCH_HOLD_MS)
                 for (step in 1..SPEED_NOTCH_STEPS) {
                     player.volume = level * step.toFloat() / SPEED_NOTCH_STEPS
