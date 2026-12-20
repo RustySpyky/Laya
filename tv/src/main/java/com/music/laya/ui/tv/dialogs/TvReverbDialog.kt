@@ -122,7 +122,7 @@ fun TvReverbDialog(onDismiss: () -> Unit) {
  * left and right would look broken to anyone pressing the centre button.
  */
 @Composable
-private fun TvStepRow(title: String, value: String, onStep: (Int) -> Unit) {
+internal fun TvStepRow(title: String, value: String, onStep: (Int) -> Unit) {
     TvListRow(
         title = title,
         value = "‹  $value  ›",

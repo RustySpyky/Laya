@@ -54,6 +54,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import android.widget.Toast
 import com.music.laya.playback.Karaoke
+import com.music.laya.ui.tv.dialogs.TvKaraokeDialog
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.runtime.collectAsState
@@ -385,6 +386,7 @@ internal fun TvTransport(
     }
     val reverbOn by AppSettings.reverbEnabled.collectAsState()
     val karaokeOn by Karaoke.enabled.collectAsState()
+    var karaokeDialog by remember { mutableStateOf(false) }
     val karaokeMono by Karaoke.unavailable.collectAsState()
     val context = LocalContext.current
     LaunchedEffect(karaokeMono) {
@@ -512,6 +514,7 @@ internal fun TvTransport(
                         contentDescription = if (karaokeOn) stringResource(R.string.tv_restore_vocals) else stringResource(R.string.tv_sing_along),
                         active = karaokeOn && !karaokeMono,
                         onClick = { Karaoke.setEnabled(!karaokeOn) },
+                        onLongClick = { karaokeDialog = true },
                     )
                 }
                 TvTransportButton(
@@ -558,6 +561,9 @@ internal fun TvTransport(
             }
         }
     }
+    if (karaokeDialog) {
+        TvKaraokeDialog(onDismiss = { karaokeDialog = false })
+    }
 }
 
 /** A round glyph button on the transport; [active] keeps it lit while focus is elsewhere. */
@@ -566,6 +572,7 @@ private fun TvTransportButton(
     icon: ImageVector?,
     contentDescription: String,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     active: Boolean = false,
     enabled: Boolean = true,
     size: androidx.compose.ui.unit.Dp = 37.dp,
@@ -584,7 +591,7 @@ private fun TvTransportButton(
             .size(size)
             .tvLift(interaction, CircleShape, focusedScale = 1.1f, elevation = 0.dp)
             .tvPlatter(interaction, resting = if (active) TvGlass.FillSelected else TvGlass.Fill)
-            .tvClick(interaction, enabled = enabled, onClick = onClick),
+            .tvClick(interaction, enabled = enabled, onLongClick = onLongClick, onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (icon != null) {

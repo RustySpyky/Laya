@@ -212,6 +212,8 @@
     <string name="tv_signature_api">Signature API</string>
     <string name="tv_signature_api_message">The address of the artist-signature API to ask for signatures.</string>
     <string name="tv_signed_in">Signed In</string>
+    <string name="tv_karaoke_transpose">Transpose</string>
+    <string name="tv_karaoke_vocal_level">Vocal level</string>
     <string name="tv_sing_along">Sing along</string>
     <string name="tv_skip_silence">Skip Silence</string>
     <string name="tv_youtube_premium_audio">YouTube Premium Audio</string>
