@@ -1,11 +1,11 @@
 name: Windows x64 EXE
 
-# The Windows installer on every push to development, the way macos-dmg.yml
+# The Windows installer on every push to main, the way macos-dmg.yml
 # builds the DMG — an artifact to test from, not a release. release.yml is
 # still the one that publishes, from a version tag.
 on:
   push:
-    branches: [development]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:

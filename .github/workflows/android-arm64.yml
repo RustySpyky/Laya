@@ -2,7 +2,7 @@ name: Android Prod arm64 APK
 
 on:
   push:
-    branches: [development]
+    branches: [main]
   workflow_dispatch:
 
 concurrency:
