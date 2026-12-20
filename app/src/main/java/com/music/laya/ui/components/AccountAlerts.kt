@@ -64,6 +64,8 @@ fun ListenBrainzTokenAlert(
     hazeState: HazeState,
     tokenInput: String,
     onTokenInputChange: (String) -> Unit,
+    clientLabelInput: String,
+    onClientLabelInputChange: (String) -> Unit,
     onSave: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -91,6 +93,13 @@ fun ListenBrainzTokenAlert(
                 value = tokenInput,
                 onValueChange = onTokenInputChange,
                 placeholder = stringResource(R.string.api_token),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+            )
+            Spacer(Modifier.height(8.dp))
+            PillTextField(
+                value = clientLabelInput,
+                onValueChange = onClientLabelInputChange,
+                placeholder = "Client label (e.g. Laya (Ryan fork))",
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
                 keyboardActions = KeyboardActions(onDone = { onSave() }),
             )

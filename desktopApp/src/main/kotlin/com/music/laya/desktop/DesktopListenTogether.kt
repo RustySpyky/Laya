@@ -12,6 +12,7 @@ import com.music.laya.data.listentogether.PartyQueue
 import com.music.laya.data.listentogether.PartySnapshot
 import com.music.laya.data.listentogether.PartyTrack
 import com.music.laya.data.listentogether.ServerClock
+import com.music.laya.data.settings.AppSettings
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.engine.cio.CIO
@@ -120,12 +121,8 @@ internal object DesktopListenTogether {
         isLenient = true
     }
 
-    /** Where the party server lives, injected at build time like the other endpoints. */
-    private val DEFAULT_SERVER: String by lazy {
-        normalizeServerUrl(System.getProperty("laya.listentogether.server").orEmpty())
-            .getOrNull()
-            .orEmpty()
-    }
+    /** Fork policy: no built-in/official backend; only the user-chosen URL. */
+    private val DEFAULT_SERVER: String = ""
 
     private val http = HttpClient(CIO) {
         install(ContentNegotiation) { json(json) }
@@ -172,7 +169,7 @@ internal object DesktopListenTogether {
         persistence.saveString(KEY_CODE, "")
         persistence.saveString(KEY_TOKEN, "")
         persistence.saveString(KEY_ACTIVE_SERVER, "")
-        if (staleCode.isNotBlank() && staleToken.isNotBlank()) {
+        if (AppSettings.listenTogetherEnabled.value && staleCode.isNotBlank() && staleToken.isNotBlank()) {
             scope.launch {
                 runCatching {
                     http.post("$staleServer/api/parties/$staleCode/leave") {
@@ -181,7 +178,7 @@ internal object DesktopListenTogether {
                 }
             }
         }
-        refreshServerHealth()
+        if (AppSettings.listenTogetherEnabled.value) refreshServerHealth()
     }
 
     fun setCustomServerUrl(value: String): Result<Unit> = runCatching {
@@ -231,6 +228,10 @@ internal object DesktopListenTogether {
     }
 
     fun refreshServerHealth() {
+        if (!AppSettings.listenTogetherEnabled.value) {
+            _serverStatus.value = ServerStatus(Health.OFFLINE)
+            return
+        }
         healthJob?.cancel()
         _serverStatus.value = ServerStatus(Health.CHECKING)
         healthJob = scope.launch { resolveIdleServer(forceProbe = true) }
@@ -245,11 +246,7 @@ internal object DesktopListenTogether {
     /** Public invite for the server that actually owns the current membership. */
     fun inviteUrl(code: String): String {
         val server = activePartyServerBase
-        return if (server.isNullOrBlank() || server == DEFAULT_SERVER) {
-            JamInvite.url(code)
-        } else {
-            "$server/invite/${code.uppercase()}"
-        }
+        return if (server.isNullOrBlank()) code.uppercase() else "$server/invite/${code.uppercase()}"
     }
 
     /** Whether this device can join at all — a party is joined as an account, not anonymously. */
@@ -295,6 +292,11 @@ internal object DesktopListenTogether {
         nickname: String,
         request: suspend (Identity, String) -> PartyMembership,
     ): Result<String> = withContext(Dispatchers.IO) {
+        if (!AppSettings.listenTogetherEnabled.value) {
+            return@withContext Result.failure(
+                PartyException("disabled", "Enable Listen Together first."),
+            )
+        }
         val who = identity(nickname)
             ?: return@withContext Result.failure(
                 PartyException("not_signed_in", "Sign in to listen together."),
@@ -686,6 +688,9 @@ internal object DesktopListenTogether {
     }
 
     suspend fun previewParty(code: String): Result<PartyPreview> = withContext(Dispatchers.IO) {
+        if (!AppSettings.listenTogetherEnabled.value) {
+            return@withContext Result.failure(PartyException("disabled", "Enable Listen Together first."))
+        }
         val cleaned = cleanCode(code)
         if (cleaned.length != CODE_LENGTH) {
             return@withContext Result.failure(

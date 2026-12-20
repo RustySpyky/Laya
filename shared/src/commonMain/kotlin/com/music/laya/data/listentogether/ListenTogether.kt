@@ -375,13 +375,13 @@ object ListenTogether {
      */
     val defaultServer: String get() = defaultServerBase
 
-    private var defaultServerBase: String = JamInvite.ORIGIN
+    private var defaultServerBase: String = ""
 
     /**
      * The dynamic server currently determined to be healthy and available for IDLE operations.
      * Probes custom server first if configured; falls back to [defaultServer] if custom is down.
      */
-    private val _effectiveIdleServer = MutableStateFlow(JamInvite.ORIGIN)
+    private val _effectiveIdleServer = MutableStateFlow("")
     fun effectiveIdleServerBase(): String = _effectiveIdleServer.value
 
     /**
@@ -456,7 +456,8 @@ object ListenTogether {
 
     fun setScreenActive(active: Boolean) {
         isScreenActive = active
-        if (active && !shouldSkipIdleProbe(
+        if (active && AppSettings.listenTogetherEnabled.value) startHealthMonitor()
+        if (active && AppSettings.listenTogetherEnabled.value && !shouldSkipIdleProbe(
                 screenActive = true,
                 connectionLive = _state.value.connection == Connection.LIVE,
                 inParty = _state.value.code != null,
@@ -581,6 +582,11 @@ object ListenTogether {
     }
 
     fun refreshServerHealth(showChecking: Boolean = false) {
+        if (!AppSettings.listenTogetherEnabled.value) {
+            _serverConnectionState.value = ServerConnectionState.Offline
+            _serverStatus.value = ServerStatus(Health.OFFLINE)
+            return
+        }
         val now = clock.nowMs()
         if (!showChecking && now - lastHealthProbeMs < HEALTH_MIN_GAP_MS) return
         lastHealthProbeMs = now
@@ -658,10 +664,9 @@ object ListenTogether {
 
     fun init(partyHost: PartyHost) {
         hostOrNull = partyHost
-        defaultServerBase = when (val res = parseAndNormalizeServerUrl(partyHost.defaultServer)) {
-            is ServerUrlValidationResult.Valid -> res.normalizedUrl
-            is ServerUrlValidationResult.Invalid -> error("Invalid party server: ${partyHost.defaultServer}")
-        }
+        // Fork policy: no built-in/official backend. Only the URL the user
+        // explicitly saved below is ever contacted.
+        defaultServerBase = ""
         val rawSaved = prefs.getStringOrNull(KEY_SERVER)?.trim().orEmpty()
         val normalizedSaved = when (val res = parseAndNormalizeServerUrl(rawSaved)) {
             is ServerUrlValidationResult.Valid -> res.normalizedUrl
@@ -681,11 +686,11 @@ object ListenTogether {
         val saved = prefs.getStringOrNull(KEY_TOKEN)
         prefs.remove(KEY_CODE)
         prefs.remove(KEY_TOKEN)
-        if (!code.isNullOrBlank() && !saved.isNullOrBlank()) {
+        if (AppSettings.listenTogetherEnabled.value && !code.isNullOrBlank() && !saved.isNullOrBlank()) {
             releaseStaleSlot(code, saved)
         }
 
-        startHealthMonitor()
+        if (AppSettings.listenTogetherEnabled.value) startHealthMonitor()
         // One resolution per process so create/join targets the right server
         // (custom vs default fallback) without opening the screen first. The
         // periodic monitor above is what was draining in #788, not this.
@@ -770,6 +775,7 @@ object ListenTogether {
      * Opens the socket for a membership that was restored from storage.
      */
     fun ensureConnected() {
+        if (!AppSettings.listenTogetherEnabled.value) return
         if (_state.value.code == null || token == null) return
         if (socketJob?.isActive == true) return
         connect()
@@ -795,6 +801,9 @@ object ListenTogether {
     // ------------------------------------------------------------ joining --
 
     suspend fun createParty(nickname: String = nickname(), maxMembers: Int = 5): Result<String> = switchMutex.withLock {
+        if (!AppSettings.listenTogetherEnabled.value) {
+            return@withLock Result.failure(PartyException("disabled", "Enable Listen Together first."))
+        }
         val primary = effectiveIdleServerBase()
         val primaryNormalized = resolveHttpBase(primary)
         val attempt = runCatching {
@@ -807,7 +816,7 @@ object ListenTogether {
 
         val failure = attempt.exceptionOrNull() ?: return@withLock Result.failure(IllegalStateException("Unknown create failure"))
 
-        if (normalizeServerBase(primary) != defaultServer && isEligibleForFallback(failure)) {
+        if (defaultServer.isNotBlank() && normalizeServerBase(primary) != defaultServer && isEligibleForFallback(failure)) {
             Log.w(TAG, "createParty failed on custom server, falling back to default: ${redact(failure.message)}")
             val fallbackNormalized = resolveHttpBase(defaultServer)
             val fallbackAttempt = runCatching {
@@ -869,6 +878,9 @@ object ListenTogether {
      * that are intentionally not part of this API.
      */
     suspend fun joinParty(code: String, nickname: String = nickname()): Result<String> = switchMutex.withLock {
+        if (!AppSettings.listenTogetherEnabled.value) {
+            return@withLock Result.failure(PartyException("disabled", "Enable Listen Together first."))
+        }
         val targetServer = resolveHttpBase(effectiveIdleServerBase())
         runCatching {
             doJoinOnServer(targetServer, code, nickname)
@@ -941,6 +953,9 @@ object ListenTogether {
         nickname: String = nickname(),
     ): SwitchPartyResult = switchMutex.withLock {
         withContext(ioDispatcher) {
+            if (!AppSettings.listenTogetherEnabled.value) {
+                return@withContext SwitchPartyResult.TargetFailedNoParty("Enable Listen Together first.")
+            }
             val who = identity(nickname)
                 ?: return@withContext if (_state.value.inParty) {
                     SwitchPartyResult.TargetFailedRecovered(_state.value.code.orEmpty(), "Sign in to listen together.")
@@ -1598,6 +1613,9 @@ object ListenTogether {
      * on screen rather than after a confirmation the listener cannot act on.
      */
     suspend fun previewParty(code: String, server: String? = null): Result<PartyPreview> {
+        if (!AppSettings.listenTogetherEnabled.value) {
+            return Result.failure(PartyException("disabled", "Enable Listen Together first."))
+        }
         val cleaned = code.filter { it.isLetterOrDigit() }.uppercase()
         if (cleaned.length != CODE_LENGTH) {
             return Result.failure(PartyException("bad_code", "A party code is six letters or digits."))

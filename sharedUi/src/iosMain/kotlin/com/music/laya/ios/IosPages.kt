@@ -681,8 +681,10 @@ private fun IosScrobblingGroup() {
 @Composable
 private fun ListenBrainzTokenDialog(onDismiss: () -> Unit) {
     var token by remember { mutableStateOf(AppSettings.listenBrainzToken.value) }
+    var clientLabel by remember { mutableStateOf(AppSettings.listenBrainzClientLabel.value) }
     fun save() {
         AppSettings.setListenBrainzToken(token.trim())
+        AppSettings.setListenBrainzClientLabel(clientLabel)
         AppSettings.setListenBrainzEnabled(token.isNotBlank())
         onDismiss()
     }
@@ -696,6 +698,11 @@ private fun ListenBrainzTokenDialog(onDismiss: () -> Unit) {
                     value = token,
                     onValueChange = { token = it },
                     placeholder = stringResource(Res.string.api_token),
+                )
+                PillTextField(
+                    value = clientLabel,
+                    onValueChange = { clientLabel = it },
+                    placeholder = "Client label (e.g. Laya (Ryan fork))",
                 )
             }
         },

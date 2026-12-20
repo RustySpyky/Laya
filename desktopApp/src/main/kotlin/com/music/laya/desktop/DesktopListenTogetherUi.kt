@@ -60,6 +60,7 @@ import com.music.laya.data.listentogether.JamInvite
 import com.music.laya.data.listentogether.PartyActivity
 import com.music.laya.data.listentogether.PartyMember
 import com.music.laya.data.listentogether.PartyPreview
+import com.music.laya.data.settings.AppSettings
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -69,6 +70,8 @@ import java.util.Locale
 @Composable
 internal fun DesktopListenTogetherDialog(autoplayEnabled: Boolean, onDismiss: () -> Unit) {
     val state by DesktopListenTogether.state.collectAsState()
+    val listenTogetherEnabled by AppSettings.listenTogetherEnabled.collectAsState()
+    val presenceEnabled by AppSettings.presenceEnabled.collectAsState()
     val activity by DesktopListenTogether.activity.collectAsState()
     val server by DesktopListenTogether.customServerUrl.collectAsState()
     val serverStatus by DesktopListenTogether.serverStatus.collectAsState()
@@ -146,7 +149,7 @@ internal fun DesktopListenTogetherDialog(autoplayEnabled: Boolean, onDismiss: ()
                 )
                 else -> PartyLanding(
                     signedIn = DesktopListenTogether.canJoin(),
-                    enabled = DesktopListenTogether.canJoin() && DesktopListenTogether.hasServer,
+                    enabled = listenTogetherEnabled && DesktopListenTogether.canJoin() && DesktopListenTogether.hasServer,
                     avatarUrl = DesktopListenTogether.myAvatarUrl(),
                     nickname = nickname,
                     onNicknameChange = {
@@ -161,6 +164,8 @@ internal fun DesktopListenTogetherDialog(autoplayEnabled: Boolean, onDismiss: ()
                             ?: it.filter(Char::isLetterOrDigit).uppercase().take(DesktopListenTogether.CODE_LENGTH)
                         localError = null
                     },
+                    listenTogetherEnabled = listenTogetherEnabled,
+                    presenceEnabled = presenceEnabled,
                     server = serverDraft,
                     serverStatus = serverStatus,
                     onServerChange = { serverDraft = it },
@@ -213,6 +218,8 @@ private fun PartyLanding(
     onMaxMembersChange: (Int) -> Unit,
     code: String,
     onCodeChange: (String) -> Unit,
+    listenTogetherEnabled: Boolean,
+    presenceEnabled: Boolean,
     server: String,
     serverStatus: DesktopListenTogether.ServerStatus,
     onServerChange: (String) -> Unit,
@@ -293,8 +300,32 @@ private fun PartyLanding(
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text(DesktopStrings["d_party_server", "Party server"], fontWeight = FontWeight.Medium)
-                        Text(DesktopStrings["d_party_server_hint", "Leave blank to use the server included with this build."], color = DesktopSecondary, style = MaterialTheme.typography.bodySmall)
+                        Text(DesktopStrings["d_party_server_hint", "Set your own backend URL. No official/default server is used."], color = DesktopSecondary, style = MaterialTheme.typography.bodySmall)
                     }
+                }
+                Spacer(Modifier.height(12.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Listen Together", fontWeight = FontWeight.Medium)
+                        Text("Off by default; no backend is contacted until enabled.", color = DesktopSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(
+                        checked = listenTogetherEnabled,
+                        onCheckedChange = { checked ->
+                            AppSettings.setListenTogetherEnabled(checked)
+                            if (checked) DesktopListenTogether.refreshServerHealth()
+                        },
+                    )
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Presence heartbeat", fontWeight = FontWeight.Medium)
+                        Text("Separate opt-in; only pings your chosen backend.", color = DesktopSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
+                    Switch(
+                        checked = presenceEnabled,
+                        onCheckedChange = AppSettings::setPresenceEnabled,
+                    )
                 }
                 Spacer(Modifier.height(12.dp))
                 DesktopSearchField(
@@ -319,7 +350,7 @@ private fun PartyLanding(
                     Button(
                         onClick = onSaveServer,
                         colors = ButtonDefaults.buttonColors(containerColor = DesktopCardInsetFill),
-                    ) { Text(if (server.isBlank()) "Use built-in" else "Save") }
+                    ) { Text(if (server.isBlank()) "Clear" else "Save") }
                 }
             }
         }

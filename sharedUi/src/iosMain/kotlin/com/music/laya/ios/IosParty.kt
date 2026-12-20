@@ -39,7 +39,7 @@ internal object IosParty {
         ListenTogether.init(
             PartyHost(
                 settings = NSUserDefaultsSettings(NSUserDefaults(suiteName = "laya_listen_together")),
-                defaultServer = JamInvite.ORIGIN,
+                defaultServer = "",
                 // Counts through sleep, as Android's elapsedRealtime: TimeSource.Monotonic stops while the phone sleeps, so
                 // after a locked spell the party clock read minutes behind and every scheduled start was minutes away.
                 elapsedRealtimeMs = { (clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW.convert()) / 1_000_000uL).toLong() },

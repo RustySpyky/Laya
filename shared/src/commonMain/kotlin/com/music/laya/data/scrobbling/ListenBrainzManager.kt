@@ -2,6 +2,7 @@ package com.music.laya.data.scrobbling
 
 import com.music.laya.data.DebugLog as Log
 import com.music.laya.data.model.Song
+import com.music.laya.data.settings.AppSettings
 import com.music.laya.platform.currentTimeMillis
 import com.music.laya.platform.ioDispatcher
 import com.music.laya.platform.ktorClient
@@ -44,7 +45,7 @@ object ListenBrainzManager {
                             // optional — so only send it when it is actually known.
                             if (durationMs > 0) put("duration_ms", durationMs)
                             put("position_ms", positionMs)
-                            put("submission_client", "Laya")
+                            put("submission_client", AppSettings.listenBrainzClientLabel.value)
                         }
                     }
                 }
@@ -78,7 +79,7 @@ object ListenBrainzManager {
                             if (durationMs > 0) put("duration_ms", durationMs)
                             put("start_ms", startMs)
                             put("end_ms", endMs)
-                            put("submission_client", "Laya")
+                            put("submission_client", AppSettings.listenBrainzClientLabel.value)
                         }
                     }
                 }

@@ -942,10 +942,10 @@
     <string name="listen_together_server_checking">Checking…</string>
     <string name="listen_together_server_unknown">Tap to check</string>
     <string name="listen_together_custom_server">Use your own server</string>
-    <string name="listen_together_custom_server_footer">Leave this empty to use the default server. If you run your own copy, everyone in the party has to be pointed at the same one.</string>
-    <string name="listen_together_using_default">Using default server</string>
+    <string name="listen_together_custom_server_footer">Set your own backend URL. No official/default server is used; everyone in the party has to be pointed at the same backend.</string>
+    <string name="listen_together_using_default">No backend set</string>
     <string name="listen_together_remove_server">Remove server</string>
-    <string name="listen_together_switched_to_default">Switched to default server</string>
+    <string name="listen_together_switched_to_default">Backend cleared</string>
     <string name="listen_together_custom_server_saved">Custom server saved</string>
     <string name="listen_together_create">Create a party</string>
     <string name="listen_together_create_subtitle">Get a code to share with friends</string>
@@ -1026,7 +1026,7 @@
     <string name="listen_together_err_no_fragment">Server URL must not include fragments</string>
     <string name="listen_together_err_invalid_port">Server port must be between 1 and 65535</string>
     <string name="listen_together_custom_server_connected">Connected to custom server</string>
-    <string name="listen_together_custom_server_unreachable_fallback">Custom server unreachable. Using default server fallback.</string>
+    <string name="listen_together_custom_server_unreachable_fallback">Backend unreachable. No fallback server is used.</string>
     <string name="listen_together_status_custom_online">Connected to custom server · %1$d ms</string>
     <string name="listen_together_status_custom_fallback">Custom server unreachable · Using default fallback (%1$d ms)</string>
     <string name="listen_together_status_all_offline">Both custom server and default server are offline</string>

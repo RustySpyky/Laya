@@ -2,6 +2,7 @@ package com.music.laya.desktop
 
 import com.music.laya.data.presence.Presence
 import com.music.laya.data.presence.PresencePlatform
+import com.music.laya.data.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -18,7 +19,14 @@ internal object DesktopPresence {
     private val preferences = Preferences.userRoot().node("com.music.laya.desktop")
 
     fun install() {
-        val presence = Presence(PresencePlatform.Pc, installId())
+        val presence = Presence(PresencePlatform.Pc, installId()) {
+            // Only the user-chosen Listen Together backend; blank means no ping.
+            val backend = DesktopPersistence().string("listen_together_server").trim().trimEnd('/')
+            if (backend.isBlank()) "" else "$backend/api/presence"
+        }
+        CoroutineScope(Dispatchers.Default).launch {
+            AppSettings.presenceEnabled.collect(presence::setEnabled)
+        }
         CoroutineScope(Dispatchers.Default).launch {
             DesktopWindowVisibility.visible.collect(presence::setOpen)
         }

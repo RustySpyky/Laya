@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.buildJsonObject
@@ -31,15 +32,21 @@ enum class PresencePlatform(val wire: String) { Android("android"), Pc("pc") }
  * lost, the server forgets the install a minute or two after its last ping.
  *
  * Only a random per-install UUID and the platform are sent, never anything
- * about the listener or what they play. This always goes to the official
- * server, not a custom Listen Together one, so the public count is only ours.
+ * about the listener or what they play. In this fork it is opt-in, off by
+ * default, and only ever goes to the backend URL the user chose; there is
+ * no built-in official endpoint.
  */
 class Presence(
     private val platform: PresencePlatform,
     private val installId: String,
-    private val endpoint: String = ENDPOINT,
+    private val endpoint: () -> String,
 ) {
+    // Secondary constructor for tests / fixed endpoints.
+    constructor(platform: PresencePlatform, installId: String, endpoint: String) :
+        this(platform, installId, { endpoint })
+
     private val open = MutableStateFlow(false)
+    private val enabled = MutableStateFlow(false)
     @Volatile private var announced = false
     @Volatile private var intervalSec = DEFAULT_INTERVAL_SEC
 
@@ -48,7 +55,8 @@ class Presence(
             // collectLatest: a change of state cancels whatever the last one was
             // still doing, so a close cancels the ping loop and a quick reopen
             // cancels a pending close.
-            open.collectLatest { isOpen ->
+            combine(open, enabled) { isOpen, isEnabled -> isOpen && isEnabled }
+                .collectLatest { isOpen ->
                 if (isOpen) {
                     while (true) {
                         send(open = true)
@@ -67,13 +75,17 @@ class Presence(
         open.value = isOpen
     }
 
+    fun setEnabled(isEnabled: Boolean) {
+        enabled.value = isEnabled
+    }
+
     /**
      * For process exit, where nothing launched would get to run: sends the close
      * on the calling thread, giving up after two seconds.
      */
     fun closeBlocking() {
         open.value = false
-        if (announced) send(open = false, timeoutSec = 2)
+        if (enabled.value && announced) send(open = false, timeoutSec = 2)
     }
 
     private fun nextDelayMs(): Long {
@@ -83,6 +95,8 @@ class Presence(
     }
 
     private fun send(open: Boolean, timeoutSec: Long = 15) {
+        val target = endpoint().trim()
+        if (target.isBlank()) return
         val body = buildJsonObject {
             put("id", installId)
             put("platform", platform.wire)
@@ -94,7 +108,7 @@ class Presence(
         try {
             val response = NetHttp.execute(
                 HttpRequest(
-                    url = endpoint,
+                    url = target,
                     method = "POST",
                     body = body.encodeToByteArray(),
                     contentType = "application/json",
@@ -116,7 +130,6 @@ class Presence(
     }
 
     companion object {
-        const val ENDPOINT = "https://together.layalisten.dpdns.org/api/presence"
         private const val TAG = "Presence"
         private const val DEFAULT_INTERVAL_SEC = 300
         private const val MIN_INTERVAL_SEC = 60

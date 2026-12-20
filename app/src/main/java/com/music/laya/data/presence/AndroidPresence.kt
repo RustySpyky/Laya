@@ -5,6 +5,10 @@ import android.content.Context
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import com.music.laya.data.settings.AppSettings
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import java.util.UUID
 
 /**
@@ -19,7 +23,15 @@ object AndroidPresence {
 
     /** Call once from [Application.onCreate], on the main thread. */
     fun install(app: Application) {
-        val presence = Presence(PresencePlatform.Android, installId(app))
+        val presence = Presence(PresencePlatform.Android, installId(app)) {
+            // Only the user-chosen Listen Together backend; blank means no ping.
+            val backend = app.getSharedPreferences("laya_listen_together", Context.MODE_PRIVATE)
+                .getString("server_url", "").orEmpty().trim().trimEnd('/')
+            if (backend.isBlank()) "" else "$backend/api/presence"
+        }
+        CoroutineScope(Dispatchers.Default).launch {
+            AppSettings.presenceEnabled.collect(presence::setEnabled)
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) = presence.setOpen(true)
             override fun onStop(owner: LifecycleOwner) = presence.setOpen(false)

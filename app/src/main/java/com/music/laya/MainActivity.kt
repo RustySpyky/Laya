@@ -5562,12 +5562,16 @@ private fun LayaApp(
 
         if (showListenBrainzLogin) {
             var tokenInput by remember { mutableStateOf(listenBrainzToken) }
+            var clientLabelInput by remember { mutableStateOf(AppSettings.listenBrainzClientLabel.value) }
             ListenBrainzTokenAlert(
                 hazeState = hazeState,
                 tokenInput = tokenInput,
                 onTokenInputChange = { tokenInput = it },
+                clientLabelInput = clientLabelInput,
+                onClientLabelInputChange = { clientLabelInput = it },
                 onSave = {
                     AppSettings.setListenBrainzToken(tokenInput.trim())
+                    AppSettings.setListenBrainzClientLabel(clientLabelInput)
                     showListenBrainzLogin = false
                 },
                 onDismiss = { showListenBrainzLogin = false },

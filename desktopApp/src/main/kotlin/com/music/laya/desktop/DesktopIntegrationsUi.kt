@@ -184,11 +184,13 @@ internal fun DesktopLastfmLoginDialog(onDismiss: () -> Unit) {
 @Composable
 internal fun DesktopListenBrainzTokenDialog(onDismiss: () -> Unit) {
     var token by remember { mutableStateOf(DesktopScrobbleSettings.listenBrainzToken.value) }
+    var clientLabel by remember { mutableStateOf(DesktopScrobbleSettings.listenBrainzClientLabel.value) }
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
     fun save() {
         DesktopScrobbleSettings.setListenBrainzToken(token.trim())
+        DesktopScrobbleSettings.setListenBrainzClientLabel(clientLabel)
         DesktopScrobbleSettings.setListenBrainzEnabled(token.isNotBlank())
         onDismiss()
     }
@@ -205,6 +207,12 @@ internal fun DesktopListenBrainzTokenDialog(onDismiss: () -> Unit) {
             isPassword = true,
             onSubmit = ::save,
             modifier = Modifier.focusRequester(focus),
+        )
+        DialogField(
+            value = clientLabel,
+            onValueChange = { clientLabel = it },
+            placeholder = "Client label (e.g. Laya (Ryan fork))",
+            onSubmit = ::save,
         )
         Row(
             Modifier.fillMaxWidth().padding(horizontal = panelInset(22.dp)),

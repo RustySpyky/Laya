@@ -843,6 +843,15 @@ object AppSettings {
     val listenBrainzEnabled = MutableStateFlow(false)
     val listenBrainzToken = MutableStateFlow("")
     val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
+
+    /** Honest ListenBrainz submission_client label; never spoof another client. */
+    val listenBrainzClientLabel = MutableStateFlow(DEFAULT_LISTENBRAINZ_CLIENT_LABEL)
+
+    /** Listen Together is opt-in: no party health checks or joins until enabled. */
+    val listenTogetherEnabled = MutableStateFlow(false)
+
+    /** Presence heartbeat is separately opt-in and only talks to the chosen backend. */
+    val presenceEnabled = MutableStateFlow(false)
     val spotifySpdcToken = MutableStateFlow("")
 
     /**
@@ -1150,6 +1159,11 @@ object AppSettings {
         listenBrainzEnabled.value = prefs.getBoolean(KEY_LISTENBRAINZ_ENABLED, false)
         listenBrainzToken.value = prefs.getString(KEY_LISTENBRAINZ_TOKEN, "").orEmpty()
         listenBrainzPrimaryArtistOnly.value = prefs.getBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, false)
+        listenBrainzClientLabel.value = normalizeListenBrainzClientLabel(
+            prefs.getString(KEY_LISTENBRAINZ_CLIENT_LABEL, DEFAULT_LISTENBRAINZ_CLIENT_LABEL).orEmpty(),
+        )
+        listenTogetherEnabled.value = prefs.getBoolean(KEY_LISTEN_TOGETHER_ENABLED, false)
+        presenceEnabled.value = prefs.getBoolean(KEY_PRESENCE_ENABLED, false)
         spotifySpdcToken.value = prefs.getString(KEY_SPOTIFY_SPDC_TOKEN, "").orEmpty()
         spotifyLikeSync.value = prefs.getBoolean(KEY_SPOTIFY_LIKE_SYNC, false)
         replayGenres.value = prefs.getBoolean(KEY_REPLAY_GENRES, true)
@@ -1955,6 +1969,25 @@ object AppSettings {
         prefs.edit().putBoolean(KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY, value).apply()
     }
 
+    fun setListenBrainzClientLabel(value: String) {
+        val normalized = normalizeListenBrainzClientLabel(value)
+        listenBrainzClientLabel.value = normalized
+        prefs.edit().putString(KEY_LISTENBRAINZ_CLIENT_LABEL, normalized).apply()
+    }
+
+    fun setListenTogetherEnabled(value: Boolean) {
+        listenTogetherEnabled.value = value
+        prefs.edit().putBoolean(KEY_LISTEN_TOGETHER_ENABLED, value).apply()
+    }
+
+    fun setPresenceEnabled(value: Boolean) {
+        presenceEnabled.value = value
+        prefs.edit().putBoolean(KEY_PRESENCE_ENABLED, value).apply()
+    }
+
+    private fun normalizeListenBrainzClientLabel(value: String): String =
+        value.trim().take(80).ifBlank { DEFAULT_LISTENBRAINZ_CLIENT_LABEL }
+
     /** Writes through to the encrypted store; pass "" to disconnect. */
     fun setDiscordToken(value: String) {
         discordToken.value = value
@@ -2522,6 +2555,10 @@ object AppSettings {
     private const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"
     private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
     private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST_ONLY = "listenbrainz_primary_artist_only"
+    private const val KEY_LISTENBRAINZ_CLIENT_LABEL = "listenbrainz_client_label"
+    private const val KEY_LISTEN_TOGETHER_ENABLED = "listen_together_enabled"
+    private const val KEY_PRESENCE_ENABLED = "presence_enabled"
+    const val DEFAULT_LISTENBRAINZ_CLIENT_LABEL = "Laya (Ryan fork)"
     private const val KEY_SPOTIFY_SPDC_TOKEN = "spotify_spdc_token"
     private const val KEY_SPOTIFY_PROFILE_CACHE = "spotify_profile_cache"
     private const val KEY_SPOTIFY_LIKE_SYNC = "spotify_like_sync"

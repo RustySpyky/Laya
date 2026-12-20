@@ -35,6 +35,9 @@ internal object DesktopScrobbleSettings {
     private val _listenBrainzEnabled = flag(KEY_LISTENBRAINZ_ENABLED, false)
     private val _listenBrainzToken = text(KEY_LISTENBRAINZ_TOKEN)
     private val _listenBrainzPrimaryArtistOnly = flag(KEY_LISTENBRAINZ_PRIMARY_ARTIST, false)
+    private val _listenBrainzClientLabel = MutableStateFlow(
+        normalizeListenBrainzClientLabel(persistence.string(KEY_LISTENBRAINZ_CLIENT_LABEL, DEFAULT_LISTENBRAINZ_CLIENT_LABEL)),
+    )
 
     private val _minDuration = MutableStateFlow(persistence.int(KEY_MIN_DURATION, DEFAULT_MIN_DURATION))
     private val _delayPercent = MutableStateFlow(persistence.float(KEY_DELAY_PERCENT, DEFAULT_DELAY_PERCENT))
@@ -52,6 +55,7 @@ internal object DesktopScrobbleSettings {
     val listenBrainzEnabled: StateFlow<Boolean> = _listenBrainzEnabled
     val listenBrainzToken: StateFlow<String> = _listenBrainzToken
     val listenBrainzPrimaryArtistOnly: StateFlow<Boolean> = _listenBrainzPrimaryArtistOnly
+    val listenBrainzClientLabel: StateFlow<String> = _listenBrainzClientLabel
 
     val minDuration: StateFlow<Int> = _minDuration
     val delayPercent: StateFlow<Float> = _delayPercent
@@ -66,6 +70,12 @@ internal object DesktopScrobbleSettings {
     fun setListenBrainzEnabled(value: Boolean) = write(_listenBrainzEnabled, KEY_LISTENBRAINZ_ENABLED, value)
     fun setListenBrainzPrimaryArtistOnly(value: Boolean) =
         write(_listenBrainzPrimaryArtistOnly, KEY_LISTENBRAINZ_PRIMARY_ARTIST, value)
+
+    fun setListenBrainzClientLabel(value: String) {
+        val normalized = normalizeListenBrainzClientLabel(value)
+        persistence.saveString(KEY_LISTENBRAINZ_CLIENT_LABEL, normalized)
+        _listenBrainzClientLabel.value = normalized
+    }
 
     fun setListenBrainzToken(value: String) {
         persistence.saveString(KEY_LISTENBRAINZ_TOKEN, value)
@@ -133,6 +143,11 @@ internal object DesktopScrobbleSettings {
     private const val KEY_LISTENBRAINZ_ENABLED = "listenbrainz_enabled"
     private const val KEY_LISTENBRAINZ_TOKEN = "listenbrainz_token"
     private const val KEY_LISTENBRAINZ_PRIMARY_ARTIST = "listenbrainz_primary_artist_only"
+    private const val KEY_LISTENBRAINZ_CLIENT_LABEL = "listenbrainz_client_label"
+    const val DEFAULT_LISTENBRAINZ_CLIENT_LABEL = "Laya (Ryan fork)"
+
+    private fun normalizeListenBrainzClientLabel(value: String): String =
+        value.trim().take(80).ifBlank { DEFAULT_LISTENBRAINZ_CLIENT_LABEL }
     private const val KEY_MIN_DURATION = "scrobble_min_duration"
     private const val KEY_DELAY_PERCENT = "scrobble_delay_percent"
     private const val KEY_DELAY_SECONDS = "scrobble_delay_seconds"
