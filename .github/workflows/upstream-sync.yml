@@ -1,0 +1,65 @@
+name: Upstream sync
+
+# Weekly upstream sync for Ryan's fork. Merges upstream main into this fork's
+# main, preserving fork enhancements and merge history. Conflicts fail the
+# run visibly instead of overwriting fork patches. Build workflows are
+# dispatched explicitly because pushes made with GITHUB_TOKEN do not trigger
+# other workflows. No GitHub Releases are created; builds stay artifacts.
+on:
+  schedule:
+    # Weekly upstream sync (Mon 11:27 SGT).
+    - cron: "27 3 * * 1"
+  workflow_dispatch:
+    inputs:
+      force_builds:
+        description: Dispatch build workflows even if already up to date
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge upstream and dispatch builds
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Merge upstream main
+        id: merge
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/impin2rex/Laya.git
+          git fetch upstream main
+          echo "before=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          echo "upstream=$(git rev-parse upstream/main)" >> "$GITHUB_OUTPUT"
+          if git merge-base --is-ancestor upstream/main HEAD; then
+            echo "Already contains upstream main; nothing to merge."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git merge --no-edit -m "Merge upstream impin2rex/Laya main" upstream/main
+            git push origin HEAD:main
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "after=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Dispatch build workflows
+        if: steps.merge.outputs.changed == 'true' || inputs.force_builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh workflow run macos-dmg.yml --ref main
+          gh workflow run windows-exe.yml --ref main
+          gh workflow run android.yml --ref main
+          gh workflow run tv.yml --ref main
