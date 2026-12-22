@@ -48,6 +48,7 @@ fun main() {
     DebugLog.sink = DebugLog.Sink { level, tag, message, error ->
         DesktopTrackLog.log("$tag/$level: $message" + (error?.let { " (${it.message})" } ?: ""))
     }
+    DesktopPortablePaths.dataRoot?.let { DesktopTrackLog.log("portable mode: data in $it") }
     LyricsTranslation.cacheDir = DesktopMediaCache.directory.toOkioPath()
     // A download's lyrics as picked in the player, written into its file once it stops playing.
     com.music.laya.data.lyrics.SavedLyrics.install(
@@ -221,12 +222,9 @@ private const val MIN_WINDOW_HEIGHT_DP = 400.0
 /** Desktop's own key for [AiSongs.hide], which the phone keeps in AppSettings. */
 internal const val KEY_HIDE_AI_SONGS = "hide_ai_songs"
 
-/** The shared settings, kept in `~/.config/laya/app-settings.properties` and written on each change. */
+/** The shared settings, in the config dir (see [DesktopPortablePaths]), written on each change. */
 private fun desktopAppSettingsStore(): com.russhwolf.settings.Settings {
-    val dir = java.nio.file.Path.of(
-        System.getenv("XDG_CONFIG_HOME")?.takeIf(String::isNotBlank) ?: "${System.getProperty("user.home")}/.config",
-        "laya",
-    )
+    val dir = DesktopPortablePaths.configDir()
     val file = dir.resolve("app-settings.properties")
     val properties = java.util.Properties()
     runCatching { java.nio.file.Files.newInputStream(file).use(properties::load) }

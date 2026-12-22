@@ -19,9 +19,8 @@ internal object DesktopMediaCache {
 
     /** Where the files live, created on first use. */
     val directory: Path by lazy {
-        val state = System.getenv("XDG_CACHE_HOME")?.takeIf(String::isNotBlank)
-            ?: "${System.getProperty("user.home")}/.cache"
-        Path.of(state, "laya", "media").also { runCatching { Files.createDirectories(it) } }
+        DesktopPortablePaths.mediaCacheDir()
+            .also { runCatching { Files.createDirectories(it) } }
     }
 
     private val known = ConcurrentHashMap<String, Path>()

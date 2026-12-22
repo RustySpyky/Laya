@@ -51,7 +51,7 @@ object DesktopDownloadManager {
                 FileTags.write(file.toOkioPath(), track.title, track.artist, track.albumName, lyrics?.first, lyrics?.second, cover(track))
             }
             val stream = DesktopMusicSources.resolve(track, quality, forDownload = true).getOrThrow()
-            val directory = Path.of(System.getProperty("user.home"), "Music", "Laya")
+            val directory = DesktopPortablePaths.downloadsDir()
             Files.createDirectories(directory)
             val safeName = buildString {
                 append(track.artist)

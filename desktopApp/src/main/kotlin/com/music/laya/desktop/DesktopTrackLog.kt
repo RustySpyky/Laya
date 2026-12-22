@@ -11,12 +11,10 @@ internal object DesktopTrackLog {
 
     private val clock = DateTimeFormatter.ofPattern("HH:mm:ss")
 
-    /** `$XDG_STATE_HOME/laya/desktop.log`, or the usual default under $HOME. */
+    /** `desktop.log` in the state dir (see [DesktopPortablePaths]). */
     private val file: Path? by lazy {
         runCatching {
-            val state = System.getenv("XDG_STATE_HOME")?.takeIf { it.isNotBlank() }
-                ?: "${System.getProperty("user.home")}/.local/state"
-            val directory = Path.of(state, "laya")
+            val directory = DesktopPortablePaths.stateDir()
             Files.createDirectories(directory)
             directory.resolve("desktop.log")
         }.getOrNull()

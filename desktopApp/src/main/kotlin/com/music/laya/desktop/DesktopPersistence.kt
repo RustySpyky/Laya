@@ -8,11 +8,10 @@ import kotlinx.serialization.json.Json
 import java.nio.charset.StandardCharsets
 import java.util.Base64
 import java.util.UUID
-import java.util.prefs.Preferences
 
 /** Small OS-backed store for desktop state; no Android Context is required. */
 class DesktopPersistence {
-    internal val preferences = Preferences.userRoot().node("com.music.laya.desktop")
+    internal val preferences = DesktopPortablePaths.preferences("com.music.laya.desktop")
     private val sourceJson = Json {
         ignoreUnknownKeys = true
         encodeDefaults = true

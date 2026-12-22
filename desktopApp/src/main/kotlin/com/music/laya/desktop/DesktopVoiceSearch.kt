@@ -48,7 +48,6 @@ import java.nio.file.StandardCopyOption
 import java.security.MessageDigest
 import java.util.Locale
 import java.util.zip.ZipFile
-import java.util.prefs.Preferences
 import javax.sound.sampled.AudioFormat
 import javax.sound.sampled.AudioSystem
 import javax.swing.SwingUtilities
@@ -69,7 +68,7 @@ internal fun DesktopVoiceButton(
     onResult: (String) -> Unit,
 ) {
     if (!DesktopVoice.available) return
-    val prefs = remember { Preferences.userRoot().node("com/music/laya/voice") }
+    val prefs = remember { DesktopPortablePaths.preferences("com/music/laya/voice") }
     var language by remember { mutableStateOf(prefs.get("language", null)) }
     var listening by remember { mutableStateOf(false) }
     // macOS Auto: Hindi goes in as Hinglish, the way song titles are listed. Hindi picked by

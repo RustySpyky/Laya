@@ -75,6 +75,9 @@ jobs:
         $v = "${{ steps.version.outputs.value }}"
         $app = "desktopApp/build/compose/binaries/main/app/Laya"
         if (-not (Test-Path "$app/Laya.exe")) { throw "Laya.exe launcher missing from app image" }
+        # portable.txt beside the launcher: settings/cache/data go in data\
+        # beside the app (DesktopPortablePaths), not the user profile/registry.
+        Set-Content -Path "$app/portable.txt" -Value "Portable mode: Laya keeps its settings, cache and data in the data folder beside this file. Delete this file to use the usual per-user folders instead."
         New-Item -ItemType Directory -Force dist | Out-Null
         Compress-Archive -Path $app -DestinationPath "dist/Laya-$v-windows-x64-portable.zip"
         Get-ChildItem dist | Format-Table Name, Length

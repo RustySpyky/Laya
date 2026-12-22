@@ -7,7 +7,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.util.UUID
-import java.util.prefs.Preferences
 
 /**
  * Counts this PC toward the live open-app figure while the window is showing,
@@ -16,7 +15,7 @@ import java.util.prefs.Preferences
  */
 internal object DesktopPresence {
     private const val KEY_INSTALL_ID = "presence_install_id"
-    private val preferences = Preferences.userRoot().node("com.music.laya.desktop")
+    private val preferences = DesktopPortablePaths.preferences("com.music.laya.desktop")
 
     fun install() {
         val presence = Presence(PresencePlatform.Pc, installId()) {

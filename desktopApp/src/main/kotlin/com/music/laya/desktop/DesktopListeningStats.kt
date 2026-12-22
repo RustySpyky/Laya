@@ -78,7 +78,7 @@ data class DesktopReplaySummary(
  */
 object DesktopListeningStats {
 
-    private val preferences: Preferences = Preferences.userRoot().node("com.music.laya.desktop.stats")
+    private val preferences: Preferences = DesktopPortablePaths.preferences("com.music.laya.desktop.stats")
     private val lock = Any()
 
     /** A month's listening. */
