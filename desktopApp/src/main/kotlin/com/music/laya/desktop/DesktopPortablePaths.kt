@@ -80,7 +80,7 @@ internal object DesktopPortablePaths {
     /**
      * Where the marker may sit, most specific first: beside the running
      * executable (Windows app image `Laya/Laya.exe`, Linux binary), beside the
-     * app folder the jars live in (`Laya/app/*.jar` -> `Laya/`), beside a macOS
+     * app folder the jars live in (`Laya/app/` jars -> `Laya/`), beside a macOS
      * `.app` bundle, then the working directory for dev runs.
      */
     private fun candidateDirs(): List<Path> {
