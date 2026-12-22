@@ -11,6 +11,7 @@ import android.webkit.CookieManager
 import com.music.laya.data.innertube.potoken.PoTokenGenerator
 import com.music.laya.data.innertube.potoken.PoTokenWebView
 import com.music.laya.data.settings.AppSettings
+import com.music.laya.data.settings.TvProfile
 import com.music.laya.data.sources.SourceResolver
 import okio.Path.Companion.toOkioPath
 
@@ -53,11 +54,19 @@ object AndroidStreamHooks {
         val app = context.applicationContext
         val prefs = app.getSharedPreferences("innertubex_player_config", Context.MODE_PRIVATE)
         // BotGuard PoTokens minted in a hidden WebView; what WEB_REMIX needs for age-restricted tracks.
+        // Fork patch: not on TV. Guest TV playback must not wait on a hidden
+        // WebView mint in a slow/wedged renderer; with no provider the
+        // BotGuard clients leave InnerTubeX's catalog and guest
+        // clients/extraction serve instead. No sign-in is required.
         val webViewSupported by lazy { runCatching { CookieManager.getInstance() }.isSuccess }
-        val poTokens = PoTokenGenerator(
-            createMinter = { PoTokenWebView.getNewPoTokenGenerator(app) },
-            available = { webViewSupported },
-        )
+        val poTokens = if (TvProfile.useBotGuardPoToken) {
+            PoTokenGenerator(
+                createMinter = { PoTokenWebView.getNewPoTokenGenerator(app) },
+                available = { webViewSupported },
+            )
+        } else {
+            null
+        }
         InnerTubeXResolver.init(
             filesDir = app.filesDir.toOkioPath(),
             store = object : InnerTubeXResolver.ConfigStore {
@@ -66,7 +75,7 @@ object AndroidStreamHooks {
                 override fun putString(key: String, value: String) = prefs.edit().putString(key, value).apply()
                 override fun putLong(key: String, value: Long) = prefs.edit().putLong(key, value).apply()
             },
-            poTokenProvider = poTokens.asTokenProvider(),
+            poTokenProvider = poTokens?.asTokenProvider(),
         )
     }
 }

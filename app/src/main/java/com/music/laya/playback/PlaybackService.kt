@@ -4067,6 +4067,10 @@ class PlaybackService : MediaLibraryService() {
             var depth = 0
             while (cause != null && depth++ < CAUSE_DEPTH) {
                 if (cause is StreamResolver.PermanentlyUnplayableException) return true
+                // Fork patch: a TV resolve timeout is a verdict for this
+                // attempt, not a reason to stack Media3 retries (each a
+                // fresh 25s wait) under the service's own recoveries.
+                if (TvProfile.isTv && cause is TimeoutCancellationException) return true
                 cause = cause.cause?.takeIf { it !== cause }
             }
             return false

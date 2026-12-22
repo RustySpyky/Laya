@@ -24,6 +24,26 @@ object TvProfile {
     /** Total stream-resolve budget handed to ExoPlayer's loader thread. */
     val resolveTimeoutMs: Long get() = if (isTv) 25_000L else 120_000L
 
+    /**
+     * Hard deadline for the coalesced resolve walk itself on TV. Shorter than
+     * [resolveTimeoutMs] so this fires first: the walk is parented to a
+     * supervisor scope, so a caller timing out only abandons its await and
+     * every ExoPlayer retry rejoins the same zombie walk. Cancelling the
+     * walk and answering with a no-retry verdict ends the spinner instead.
+     */
+    val resolveWalkTimeoutMs: Long get() = if (isTv) 20_000L else 120_000L
+
+    /** BotGuard mint budget. A TV WebView that cannot mint quickly will not. */
+    val poTokenTimeoutMs: Long get() = if (isTv) 3_000L else 8_000L
+
+    /**
+     * Whether to offer InnerTubeX a BotGuard PoToken provider at all. Not on
+     * TV: guest playback must not depend on a hidden WebView minting in a
+     * slow, possibly wedged renderer. Without a provider the BotGuard
+     * clients leave the catalog and guest clients/extraction serve instead.
+     */
+    val useBotGuardPoToken: Boolean get() = !isTv
+
     /** InnerTubeX client attempts before falling through to extraction. */
     val innerTubeAttempts: Int get() = if (isTv) 2 else 3
 

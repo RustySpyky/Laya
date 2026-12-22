@@ -15,8 +15,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withContext
 import okio.IOException
 import kotlin.concurrent.Volatile
@@ -183,7 +185,7 @@ object StreamResolver {
      * previously filed against whatever happened to be playing while the walk
      * ran, which for read-ahead is the track before this one.
      */    private suspend fun coalescedResolve(videoId: String): Stream {
-        synchronized(inFlightLock) { inFlight[videoId] }?.let { return it.await() }
+        synchronized(inFlightLock) { inFlight[videoId] }?.let { return awaitWalk(it, videoId) }
         // Started lazily so that losing the race below costs nothing: the walk
         // that gets discarded has not run a line, so cancelling it fires no
         // requests and leaves no half-finished deferred behind.
@@ -193,7 +195,7 @@ object StreamResolver {
         val running = synchronized(inFlightLock) { inFlight[videoId] ?: run { inFlight[videoId] = walk; null } }
         if (running != null) {
             walk.cancel()
-            return running.await()
+            return awaitWalk(running, videoId)
         }
         // Unregistered by the walk's own completion rather than by the awaiter,
         // which is the difference between coalescing and only appearing to.
@@ -211,7 +213,34 @@ object StreamResolver {
         // promised one walk per videoId and the finally guaranteed the opposite.
         walk.invokeOnCompletion { synchronized(inFlightLock) { if (inFlight[videoId] === walk) inFlight.remove(videoId) } }
         walk.start()
-        return walk.await()
+        return awaitWalk(walk, videoId)
+    }
+
+    /**
+     * Awaits a resolve [walk], bounding it hard on TV.
+     *
+     * The walk lives in [resolverScope], so a caller giving up — the
+     * PlaybackService resolve timeout, Media3's load retries, read-ahead —
+     * never cancels it; each retry rejoins the same walk, and a walk wedged
+     * in non-cancellable work (a BotGuard mint holding its mutex, Rhino JS,
+     * a synchronous probe) spins for minutes across stacked retries. On TV
+     * the deadline therefore cancels the walk itself, unregisters it so a
+     * manual retry starts fresh, and answers [PermanentlyUnplayableException]
+     * purely as the no-retry verdict: it is not remembered, so pressing play
+     * again re-asks. Phone/desktop keep the unbounded coalescing behaviour.
+     */
+    private suspend fun awaitWalk(walk: Deferred<Stream>, videoId: String): Stream {
+        if (!TvProfile.isTv) return walk.await()
+        return try {
+            withTimeout(TvProfile.resolveWalkTimeoutMs) { walk.await() }
+        } catch (e: TimeoutCancellationException) {
+            walk.cancel()
+            synchronized(inFlightLock) { if (inFlight[videoId] === walk) inFlight.remove(videoId) }
+            TrackLog.w(TAG, "TV resolve walk for $videoId exceeded ${TvProfile.resolveWalkTimeoutMs}ms; cancelled, not retrying")
+            throw PermanentlyUnplayableException(
+                "Stream resolution timed out on TV; try again",
+            )
+        }
     }
 
     private val inFlightLock = SynchronizedObject()

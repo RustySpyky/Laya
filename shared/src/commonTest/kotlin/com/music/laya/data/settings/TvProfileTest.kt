@@ -19,6 +19,8 @@ class TvProfileTest {
         assertEquals(3, TvProfile.extractionAttempts)
         assertEquals(16L * 1024, TvProfile.probeReadBytes)
         assertEquals(20_000L, TvProfile.preloadWarmUpWaitMs)
+        assertEquals(8_000L, TvProfile.poTokenTimeoutMs)
+        assertTrue(TvProfile.useBotGuardPoToken)
     }
 
     @Test
@@ -29,5 +31,8 @@ class TvProfileTest {
         assertEquals(2, TvProfile.extractionAttempts)
         assertTrue(TvProfile.probeReadBytes < 16L * 1024)
         assertEquals(0L, TvProfile.preloadWarmUpWaitMs)
+        assertTrue(TvProfile.resolveWalkTimeoutMs < TvProfile.resolveTimeoutMs)
+        assertEquals(3_000L, TvProfile.poTokenTimeoutMs)
+        assertTrue(!TvProfile.useBotGuardPoToken)
     }
 }

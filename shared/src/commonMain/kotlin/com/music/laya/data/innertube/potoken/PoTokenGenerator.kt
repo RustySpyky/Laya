@@ -4,6 +4,7 @@ import com.metrolist.innertubex.extraction.TokenProvider
 import com.metrolist.innertubex.extraction.TokenProviderCapabilities
 import com.metrolist.innertubex.extraction.strategy.PoTokenProviderKind
 import com.music.laya.data.TrackLog
+import com.music.laya.data.settings.TvProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.sync.Mutex
@@ -63,11 +64,13 @@ class PoTokenGenerator(
             return null
         }
         return try {
-            withTimeout(POTOKEN_TIMEOUT_MS) {
+            withTimeout(TvProfile.poTokenTimeoutMs) {
                 getWebClientPoToken(videoId, sessionId, forceRecreate = false)
             }
         } catch (e: TimeoutCancellationException) {
-            TrackLog.w(TAG, "poToken generation timed out after ${POTOKEN_TIMEOUT_MS}ms; proceeding without PoToken")
+            TrackLog.w(TAG, "poToken generation timed out after ${TvProfile.poTokenTimeoutMs}ms; proceeding without PoToken")
+            // A wedged TV WebView will wedge every mint; stop offering it.
+            if (TvProfile.isTv) webViewBadImpl = true
             clearGenerator()
             null
         } catch (e: CancellationException) {
@@ -78,7 +81,14 @@ class PoTokenGenerator(
             null
         } catch (e: Exception) {
             TrackLog.e(TAG, "PO token generation failed type=${e::class.simpleName ?: "unknown"}")
-            throw e
+            // Guest TV playback proceeds without a token rather than failing
+            // the whole resolve on a mint error.
+            if (TvProfile.isTv) {
+                webViewBadImpl = true
+                null
+            } else {
+                throw e
+            }
         }
     }
 
@@ -87,7 +97,11 @@ class PoTokenGenerator(
     }
 
     private suspend fun clearGenerator() {
-        webPoTokenGenLock.withLock {
+        // Never wait for the lock here: after a mint timeout the timed-out
+        // coroutine may still hold it inside non-cancellable WebView work,
+        // and blocking on it turned the timeout into an indefinite hang.
+        if (!webPoTokenGenLock.tryLock()) return
+        try {
             try {
                 webPoTokenGenerator?.close()
             } catch (error: Exception) {
@@ -96,11 +110,9 @@ class PoTokenGenerator(
             webPoTokenGenerator = null
             webPoTokenStreamingPot = null
             webPoTokenSessionId = null
+        } finally {
+            webPoTokenGenLock.unlock()
         }
-    }
-
-    private companion object {
-        const val POTOKEN_TIMEOUT_MS = 8_000L
     }
 
     private suspend fun getWebClientPoToken(videoId: String, sessionId: String, forceRecreate: Boolean): PoTokenResult {
