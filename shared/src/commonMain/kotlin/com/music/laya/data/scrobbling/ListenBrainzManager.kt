@@ -45,7 +45,6 @@ object ListenBrainzManager {
                             // optional — so only send it when it is actually known.
                             if (durationMs > 0) put("duration_ms", durationMs)
                             put("position_ms", positionMs)
-                            put("submission_client", AppSettings.listenBrainzClientLabel.value)
                         }
                     }
                 }
@@ -79,7 +78,6 @@ object ListenBrainzManager {
                             if (durationMs > 0) put("duration_ms", durationMs)
                             put("start_ms", startMs)
                             put("end_ms", endMs)
-                            put("submission_client", AppSettings.listenBrainzClientLabel.value)
                         }
                     }
                 }
@@ -96,7 +94,16 @@ object ListenBrainzManager {
         put("artist_name", if (primaryArtistOnly) song.artist.primaryArtist() else song.artist)
         put("track_name", song.title)
         song.albumName?.takeIf { it.isNotBlank() }?.let { put("release_name", it) }
-        putJsonObject("additional_info", additionalInfo)
+        putJsonObject("additional_info") {
+            putListenBrainzClientLabel(AppSettings.listenBrainzClientLabel.value)
+            additionalInfo()
+        }
+    }
+
+    /** The configurable client label is both the player and the submitting client. */
+    internal fun kotlinx.serialization.json.JsonObjectBuilder.putListenBrainzClientLabel(label: String) {
+        put("media_player", label)
+        put("submission_client", label)
     }
 
     private suspend fun submit(what: String, song: Song, bodyJson: String, token: String): Boolean =

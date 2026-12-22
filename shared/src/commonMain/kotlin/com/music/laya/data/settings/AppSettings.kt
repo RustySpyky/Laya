@@ -844,7 +844,7 @@ object AppSettings {
     val listenBrainzToken = MutableStateFlow("")
     val listenBrainzPrimaryArtistOnly = MutableStateFlow(false)
 
-    /** Honest ListenBrainz submission_client label; never spoof another client. */
+    /** Honest ListenBrainz media_player + submission_client label; never spoof another client. */
     val listenBrainzClientLabel = MutableStateFlow(DEFAULT_LISTENBRAINZ_CLIENT_LABEL)
 
     /** Listen Together is opt-in: no party health checks or joins until enabled. */
