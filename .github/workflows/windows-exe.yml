@@ -1,8 +1,10 @@
-name: Windows x64 EXE
+name: Windows x64 portable
 
-# The Windows installer on every push to main, the way macos-dmg.yml
-# builds the DMG — an artifact to test from, not a release. release.yml is
-# still the one that publishes, from a version tag.
+# The Windows portable zip on every push to main, the way macos-dmg.yml
+# builds the DMG — an artifact to test from, not a release. No installer:
+# unzip and run Laya/Laya.exe. release.yml is still the one that publishes,
+# from a version tag. Filename kept as windows-exe.yml so upstream-sync.yml
+# dispatch keeps working.
 on:
   push:
     branches: [main]
@@ -13,10 +15,10 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build-exe:
-    # jpackage only packages for the OS it runs on, so the .exe has to be
-    # built on Windows. The smtc DLL (WinRT media controls) also needs MSVC,
-    # which only this runner has.
+  build-portable:
+    # jpackage only packages for the OS it runs on, so the app image has to
+    # be built on Windows. The smtc DLL (WinRT media controls) also needs
+    # MSVC, which only this runner has.
     runs-on: windows-latest
     env:
       LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
@@ -40,15 +42,6 @@ jobs:
 
     - uses: gradle/actions/setup-gradle@v4
 
-    # jpackage builds the .exe installer with WiX 3.
-    - name: WiX Toolset 3
-      shell: pwsh
-      run: |
-        $url = "https://github.com/wixtoolset/wix3/releases/download/wix3141rtm/wix314-binaries.zip"
-        Invoke-WebRequest -Uri $url -OutFile wix.zip
-        Expand-Archive wix.zip -DestinationPath "$env:RUNNER_TEMP\wix"
-        "$env:RUNNER_TEMP\wix" | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-
     # Same number the Android build ships, so both artifacts from one push match.
     - name: Work out the version
       id: version
@@ -61,10 +54,10 @@ jobs:
     - name: Tests
       run: .\gradlew.bat :shared:jvmTest :desktopApp:test "-Playa.version=${{ steps.version.outputs.value }}"
 
-    # createDistributable alongside, as in release.yml: packageExe alone leaves
-    # no app image at binaries/main/app, which the check below reads the jar from.
-    - name: Build EXE
-      run: .\gradlew.bat :desktopApp:packageExe :desktopApp:createDistributable "-Playa.version=${{ steps.version.outputs.value }}"
+    # Portable only: createDistributable makes the app image (Laya folder
+    # with Laya.exe launcher) at binaries/main/app. No installer packaging.
+    - name: Build portable app image
+      run: .\gradlew.bat :desktopApp:createDistributable "-Playa.version=${{ steps.version.outputs.value }}"
 
     # A build that silently drops a native piece still produces an .exe; this
     # is what says the Automix analyser and media controls made it in.
@@ -76,17 +69,19 @@ jobs:
         jar tf "$jar" | grep -q 'native/laya_smtc.dll'
         jar tf "$jar" | grep -q 'native/laya_speech.dll'
 
-    - name: Name the installer
+    - name: Zip portable app image
       shell: pwsh
       run: |
         $v = "${{ steps.version.outputs.value }}"
+        $app = "desktopApp/build/compose/binaries/main/app/Laya"
+        if (-not (Test-Path "$app/Laya.exe")) { throw "Laya.exe launcher missing from app image" }
         New-Item -ItemType Directory -Force dist | Out-Null
-        Copy-Item desktopApp/build/compose/binaries/main/exe/*.exe "dist/Laya-$v-windows-x64-setup.exe"
+        Compress-Archive -Path $app -DestinationPath "dist/Laya-$v-windows-x64-portable.zip"
         Get-ChildItem dist | Format-Table Name, Length
 
-    - name: Upload EXE Artifact
+    - name: Upload portable Artifact
       uses: actions/upload-artifact@v4
       with:
-        name: laya-windows-x64-exe
-        path: dist/*.exe
+        name: laya-windows-x64-portable
+        path: dist/*.zip
         if-no-files-found: error
