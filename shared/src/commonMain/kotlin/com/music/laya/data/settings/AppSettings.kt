@@ -997,6 +997,36 @@ object AppSettings {
         prefs = Prefs(settings)
         this.host = host
         readAll()
+        if (TvProfile.isTv) applyTvSingFirstProfile()
+    }
+
+    /**
+     * Fork patch: one-time TV sing-first defaults. Applied exactly once
+     * (marker below); anything the listener turns back on afterwards sticks.
+     * Sing mode, vocal level and transpose are deliberately untouched.
+     */
+    private fun applyTvSingFirstProfile() {
+        if (prefs.contains(KEY_TV_SING_FIRST_PROFILE)) return
+        // High, not Lossless: no addon/JioSaavn ladder in front of YouTube.
+        if (audioQualityWifi.value == AudioQuality.LOSSLESS) setAudioQualityWifi(AudioQuality.HIGH)
+        if (audioQualityCellular.value == AudioQuality.LOSSLESS) setAudioQualityCellular(AudioQuality.HIGH)
+        setDirectSourceStream(false)
+        setCrossfadeSeconds(0)
+        setSmartFadeEnabled(false)
+        setAutomixPerformanceMode(AutomixPerformanceMode.EFFICIENT)
+        setYoutubePremiumAudio(false)
+        setSpatialAudio(false)
+        setReverbEnabled(false)
+        setSmartVersionAlignment(false)
+        setMiniPlayerVideo(false)
+        setAnimatedCanvas(false)
+        setColorBackground(false)
+        setLiquidGlass(false)
+        setLegacyMeshGradient(false)
+        setLyricsBlur(false)
+        setReduceAnimation(true)
+        setReduceDynamicBlur(true)
+        prefs.edit().putBoolean(KEY_TV_SING_FIRST_PROFILE, true).apply()
     }
 
     /**
@@ -2412,6 +2442,7 @@ object AppSettings {
     fun normalizeSignatureApiUrl(raw: String): String =
         raw.trim().trimEnd('/').take(500)
 
+    private const val KEY_TV_SING_FIRST_PROFILE = "tv_sing_first_profile_v1"
     private const val KEY_QUALITY_LEGACY = "audio_quality"
     private const val KEY_QUALITY_WIFI = "audio_quality_wifi"
     private const val KEY_QUALITY_CELLULAR = "audio_quality_cellular"

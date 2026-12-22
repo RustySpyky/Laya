@@ -46,6 +46,11 @@ interface SourcesHost {
     /** The persisted source list (JSON) and the one-time JioSaavn opt-in flag. */
     var storedSources: String?
     var jioSaavnOptInDone: Boolean
+
+    /** Fork patch: one-time TV sing-first source opt-out has run. */
+    var tvSingFirstDone: Boolean
+        get() = false
+        set(value) {}
 }
 
 /** [raw] as an http(s) URL with a host, or null — the check OkHttp's `toHttpUrlOrNull` made. */

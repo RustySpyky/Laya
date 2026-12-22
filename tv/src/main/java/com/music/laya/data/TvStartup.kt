@@ -2,6 +2,7 @@ package com.music.laya.data
 
 import android.content.Context
 import androidx.startup.Initializer
+import com.music.laya.data.settings.TvProfile
 import com.music.laya.data.settings.TvSettings
 import com.music.laya.ui.player.CanvasPlaybackLimits
 import com.music.laya.ui.tv.DeviceType
@@ -13,10 +14,12 @@ import com.music.laya.ui.tv.DeviceType
  */
 class TvStartup : Initializer<Unit> {
     override fun create(context: Context) {
+        // Fork patch: before settings/sources/playback read anything.
+        TvProfile.isTv = DeviceType.isTv(context)
         TvSettings.init(context)
         TvUsbMusic.install()
         // A looping canvas clip at 24 fps is plenty behind the player and spares the TV GPU.
-        if (DeviceType.isTv(context)) CanvasPlaybackLimits.maxFrameRate = 24
+        if (TvProfile.isTv) CanvasPlaybackLimits.maxFrameRate = 24
     }
 
     override fun dependencies(): List<Class<out Initializer<*>>> = emptyList()

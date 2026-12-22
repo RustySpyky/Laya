@@ -2,6 +2,7 @@ package com.music.laya.playback.audio
 
 import android.util.Log
 import com.music.laya.BuildConfig
+import com.music.laya.data.settings.TvProfile
 import com.music.laya.playback.EqualizerProcessor
 import com.music.laya.playback.KaraokeProcessor
 import com.music.laya.playback.LoudnessProcessor
@@ -99,6 +100,18 @@ class DspChain(
                 } catch (_: Throwable) {
                 }
             }
+        }
+
+        // Fork patch: TV sing-first fast path. When every non-karaoke stage
+        // is neutral, skip straight from karaoke to the loudness limiter —
+        // sing/transpose behaviour is identical, the idle stages cost nothing.
+        if (TvProfile.isTv && !spatial.enabled && !equalizer.isShaping &&
+            !reverb.isActive && !transition.isFiltering
+        ) {
+            karaoke.process(block.samples, block.sampleCount, blockMediaTimeUs)
+            loudness.holdLimiter = false
+            loudness.process(block)
+            return
         }
 
         karaoke.process(block.samples, block.sampleCount, blockMediaTimeUs)

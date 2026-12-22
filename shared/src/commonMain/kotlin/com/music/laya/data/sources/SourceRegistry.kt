@@ -2,6 +2,7 @@ package com.music.laya.data.sources
 
 import com.music.laya.data.TrackLog
 import com.music.laya.data.settings.AppSettings
+import com.music.laya.data.settings.TvProfile
 import com.music.laya.data.settings.permits
 import com.music.laya.data.sources.addon.AddonClient
 import com.music.laya.data.sources.addon.AddonException
@@ -118,16 +119,26 @@ object SourceRegistry {
         val jioOptInMigrationDone = host.jioSaavnOptInDone
         val seeded = sourcesForInit(stored, forceJioSaavnOff = !jioOptInMigrationDone)
             .filter { host.supports(it.kind) }
-        val after = seedNightly(seeded, host.nightlyUrl, host.nightlyToken, host.nightlyUserAgent)
+        // Fork patch: TV sing-first — YouTube only, exactly once. Sources the
+        // listener re-enables on the TV afterwards stay enabled.
+        val tvOptOut = TvProfile.isTv && !host.tvSingFirstDone
+        val profiled = if (tvOptOut) {
+            seeded.map { config ->
+                if (config.kind == SourceKind.YOUTUBE) config.copy(enabled = true)
+                else config.copy(enabled = false)
+            }
+        } else seeded
+        val after = seedNightly(profiled, host.nightlyUrl, host.nightlyToken, host.nightlyUserAgent)
 
         // Publish state and the migration marker in one preferences edit. If a
         // process dies after recording the marker but before recording the
         // disabled source, the next launch would otherwise believe the forced
         // opt-out had already happened and silently restore the old on state.
         publish(after, persist = false)
-        if (after != stored || !jioOptInMigrationDone) {
+        if (after != stored || !jioOptInMigrationDone || tvOptOut) {
             host.storedSources = json.encodeToString(ListSerializer(SourceConfig.serializer()), after)
             host.jioSaavnOptInDone = true
+            if (tvOptOut) host.tvSingFirstDone = true
         }
     }
 

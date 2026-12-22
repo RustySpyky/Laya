@@ -47,6 +47,11 @@ class AndroidSourcesHost(context: Context) : AndroidSourcesBehaviour() {
     override var jioSaavnOptInDone: Boolean
         get() = prefs.getBoolean("jiosaavn_opt_in_v1", false)
         set(value) = prefs.edit().putBoolean("jiosaavn_opt_in_v1", value).apply()
+
+    /** Fork patch: one-shot TV sing-first source opt-out. */
+    override var tvSingFirstDone: Boolean
+        get() = prefs.getBoolean("tv_sing_first_v1", false)
+        set(value) = prefs.edit().putBoolean("tv_sing_first_v1", value).apply()
 }
 
 /** The playback URI for a source-backed track; [PlaybackService] resolves it at open time. */

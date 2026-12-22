@@ -3,6 +3,7 @@ package com.music.laya.playback
 import com.music.laya.data.SongInfoRepository
 import com.music.laya.data.spotify.SpotifyAccount
 import com.music.laya.data.settings.MusicVideoChoice
+import com.music.laya.data.settings.TvProfile
 import com.music.laya.data.aifilter.AiSongs
 import android.app.KeyguardManager
 import android.app.PendingIntent
@@ -227,7 +228,7 @@ const val ACTION_SWAP_VERSION = "com.music.laya.action.SWAP_VERSION"
 const val EXTRA_SWAP_MEDIA_ITEM = "laya.swap.media_item"
 
 /** How long a preload of the next track waits for read-ahead's lossless lookup before racing. */
-private const val PRELOAD_WARM_UP_WAIT_MS = 20_000L
+// Fork patch: no preload warm-up wait on TV (TvProfile.preloadWarmUpWaitMs).
 /** How often [PlaybackService.driveDirectWindow] checks whether the next track's window has opened. */
 private const val DIRECT_WINDOW_STEP_MS = 500L
 /** How long the playhead must run on its own after a seek before the direct window may open. */
@@ -1744,7 +1745,7 @@ class PlaybackService : MediaLibraryService() {
             // spare, so it waits for that lookup and opens on its pin; a track
             // the listener skipped to does not wait.
             if (StreamChoice.of(videoId) == null && !isCurrentItem(videoId)) {
-                AudioCache.awaitWarmUp(videoId, PRELOAD_WARM_UP_WAIT_MS) { !isCurrentItem(videoId) }
+                AudioCache.awaitWarmUp(videoId, TvProfile.preloadWarmUpWaitMs) { !isCurrentItem(videoId) }
             }
             StreamChoice.of(videoId)?.let { serving ->
                 // What the stream claims to be, restated on every open rather
@@ -9771,7 +9772,8 @@ class PlaybackService : MediaLibraryService() {
          * follows restarts the same slow walk from zero, so the listener
          * waits *longer* under a tighter cap than a looser one.
          */
-        const val RESOLVE_TIMEOUT_MS = 120_000L
+        // Fork patch: 25s on TV (TvProfile), 120s elsewhere — a spinner that ends.
+        val RESOLVE_TIMEOUT_MS: Long get() = TvProfile.resolveTimeoutMs
 
         /**
          * Cap on offering a YouTube track to a higher-ranked source.

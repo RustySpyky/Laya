@@ -3,6 +3,7 @@ package com.music.laya.data.innertube
 import com.music.laya.data.MonotonicClock
 import com.music.laya.data.NerdStats
 import com.music.laya.data.TrackLog
+import com.music.laya.data.settings.TvProfile
 import com.music.laya.platform.ConcurrentMap
 import com.music.laya.platform.HttpRequest
 import com.music.laya.platform.ioDispatcher
@@ -284,7 +285,7 @@ object StreamResolver {
      * A probed stream from [InnerTubeXResolver], or null to fall through to extraction.
      *
      * A client whose URL fails the probe is skipped and InnerTubeX asked again, up
-     * to [INNERTUBEX_ATTEMPTS] times, since its catalog has further clients behind it.
+     * to the attempt budget times, since its catalog has further clients behind it.
      */
     private suspend fun innerTubeXStream(
         videoId: String,
@@ -296,7 +297,7 @@ object StreamResolver {
         premium: Boolean = false,
     ): Stream? {
         val skip = mutableSetOf<String>()
-        repeat(INNERTUBEX_ATTEMPTS) { attempt ->
+        repeat(TvProfile.innerTubeAttempts) { attempt ->
             val found = try {
                 InnerTubeXResolver.extract(videoId, maxKbps, skip, requireM4a, uploaded, premium)
             } catch (e: CancellationException) {
@@ -356,7 +357,7 @@ object StreamResolver {
      * [innerTubeXStream], asked as an upload from the start when the track is
      * known to be one. An unknown one is escalated by [innerTubeXStream]
      * itself when its first stream is refused while signed in — asking again
-     * here would put up to [INNERTUBEX_ATTEMPTS] more extractions in front of
+     * here would put up to the attempt budget more extractions in front of
      * every signed-in failure before the extraction fallback gets a turn.
      */
     private suspend fun innerTubeXStreamAllowingUploads(
@@ -392,7 +393,7 @@ object StreamResolver {
     fun mediaHeadersFor(url: String): Map<String, String> =
         InnerTubeXResolver.headersFor(url) ?: PlayerClient.forStreamUrl(url).mediaHeaders()
 
-    private const val INNERTUBEX_ATTEMPTS = 3
+    // Fork patch: attempt count is TvProfile.innerTubeAttempts (2 on TV, 3 elsewhere).
 
     /** Logs how long [block] took, whatever it returns — a timing probe, not a control flow change. */
     private suspend inline fun <T> timed(label: String, block: suspend () -> T): T {
@@ -630,7 +631,7 @@ object StreamResolver {
      */
     private fun probe(url: String): Probe {
         val length = queryParam(url, "clen")?.toLongOrNull()
-        val start = if (length != null && length > AUTH_BOUNDARY_BYTES + PROBE_READ_BYTES) AUTH_BOUNDARY_BYTES else 0L
+        val start = if (length != null && length > AUTH_BOUNDARY_BYTES + TvProfile.probeReadBytes) AUTH_BOUNDARY_BYTES else 0L
         // A host with no range cap of its own reports Long.MAX_VALUE, which
         // must not be added to [start]: that overflowed into a negative end
         // and a 416 read as a refusal. Its real fetch asks for the rest of
@@ -644,7 +645,7 @@ object StreamResolver {
         val sentHeaders = mediaHeadersFor(url)
         // Same order as before: Range first, the media headers override it by name.
         return try {
-            StreamPlatform.probeFetch(url, mapOf("Range" to range) + sentHeaders, PROBE_READ_BYTES) { code, contentType, hasBody ->
+            StreamPlatform.probeFetch(url, mapOf("Range" to range) + sentHeaders, TvProfile.probeReadBytes) { code, contentType, hasBody ->
                 val verdict = when {
                     code in REFUSAL_CODES -> Probe.REFUSED
                     code !in 200..299 && code != 416 -> Probe.UNREACHABLE
@@ -694,7 +695,7 @@ object StreamResolver {
     private const val AUTH_BOUNDARY_BYTES = 1024L * 1024
 
     /** How much of the answer must actually arrive, to catch a stalled body. */
-    private const val PROBE_READ_BYTES = 16L * 1024
+    // Fork patch: probe read size is TvProfile.probeReadBytes (4 KiB on TV, 16 KiB elsewhere).
 
     /**
      * A URL that [probe] cleared has been refused while actually playing.
@@ -751,7 +752,7 @@ object StreamResolver {
         // ponytail: no NewPipe on iOS; InnerTubeX is the only resolver there
         if (!StreamPlatform.newPipeAvailable) error("Track unavailable: no audio streams")
         var failure: Exception? = null
-        repeat(EXTRACTION_ATTEMPTS) { attempt ->
+        repeat(TvProfile.extractionAttempts) { attempt ->
             if (attempt > 0) delay(EXTRACTION_RETRY_MS * attempt)
             try {
                 return StreamPlatform.extractStream(videoId, select)
@@ -797,7 +798,7 @@ object StreamResolver {
                 // is the last thing standing between the listener and silence.
                 TrackLog.w(
                     TAG,
-                    "extraction attempt ${attempt + 1} of $EXTRACTION_ATTEMPTS failed for $videoId: ${e.message}",
+                    "extraction attempt ${attempt + 1} of ${TvProfile.extractionAttempts} failed for $videoId: ${e.message}",
                 )
                 failure = e
             }
@@ -829,7 +830,7 @@ object StreamResolver {
     }
 
     /** How many times the watch page is worth asking for before giving up. */
-    private const val EXTRACTION_ATTEMPTS = 3
+    // Fork patch: extraction attempts are TvProfile.extractionAttempts (2 on TV, 3 elsewhere).
 
     /** Multiplied by the attempt number, so the wait grows if the first retry doesn't take. */
     private const val EXTRACTION_RETRY_MS = 1000L

@@ -83,6 +83,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.zIndex
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import androidx.compose.ui.platform.LocalContext
 import com.music.laya.data.model.MoodGenre
 import com.music.laya.data.model.Song
 import com.music.laya.data.model.artworkAt
@@ -392,7 +394,15 @@ fun TvArtwork(
     px: Int = 544,
     glyph: ImageVector = Icons.Rounded.MusicNote,
 ) {
-    val model = remember(url, px) { url.artworkAt(px) ?: url }
+    val artworkUrl = remember(url, px) { url.artworkAt(px) ?: url }
+    // Fork patch: cap Coil's decode at the size actually shown, not the
+    // source image's full resolution.
+    val context = LocalContext.current
+    val model = remember(artworkUrl, px, context) {
+        artworkUrl?.takeIf { it.isNotBlank() }?.let {
+            ImageRequest.Builder(context).data(it).size(px, px).build()
+        }
+    }
     Box(
         modifier = modifier
             .clip(shape)
@@ -405,7 +415,7 @@ fun TvArtwork(
             tint = Color.White.copy(alpha = 0.22f),
             modifier = Modifier.fillMaxSize(0.34f),
         )
-        if (!model.isNullOrBlank()) {
+        if (model != null) {
             AsyncImage(
                 model = model,
                 contentDescription = null,
