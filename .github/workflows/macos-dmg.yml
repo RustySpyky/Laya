@@ -1,8 +1,20 @@
 name: macOS arm64 DMG
 
+# Fork patch: path-filtered so docs/workflow/Android-only pushes never
+# spend macOS minutes. Manual dispatch always available.
 on:
   push:
     branches: [main]
+    paths:
+      - 'desktopApp/**'
+      - 'desktopUi/**'
+      - 'shared/**'
+      - 'sharedUi/**'
+      - 'native/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
   workflow_dispatch:
 
 concurrency:

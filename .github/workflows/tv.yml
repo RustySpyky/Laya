@@ -17,7 +17,6 @@ on:
       - 'settings.gradle.kts'
       - 'gradle.properties'
       - 'gradle/**'
-      - '.github/workflows/tv.yml'
   pull_request:
     paths:
       - 'tv/**'
@@ -29,7 +28,6 @@ on:
       - 'settings.gradle.kts'
       - 'gradle.properties'
       - 'gradle/**'
-      - '.github/workflows/tv.yml'
 
 concurrency:
   group: tv-${{ github.workflow }}-${{ github.ref }}

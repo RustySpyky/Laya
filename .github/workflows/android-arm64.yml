@@ -1,8 +1,19 @@
 name: Android Prod arm64 APK
 
+# Fork patch: the one phone build. Path-filtered; docs/workflow/
+# desktop-only pushes skip. Manual dispatch always available.
 on:
   push:
     branches: [main]
+    paths:
+      - 'app/**'
+      - 'shared/**'
+      - 'sharedUi/**'
+      - 'native/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
   workflow_dispatch:
 
 concurrency:

@@ -5,9 +5,21 @@ name: Windows x64 portable
 # unzip and run Laya/Laya.exe. release.yml is still the one that publishes,
 # from a version tag. Filename kept as windows-exe.yml so upstream-sync.yml
 # dispatch keeps working.
+# Fork patch: path-filtered; docs/workflow/Android-only pushes skip.
+# Manual dispatch always available.
 on:
   push:
     branches: [main]
+    paths:
+      - 'desktopApp/**'
+      - 'desktopUi/**'
+      - 'shared/**'
+      - 'sharedUi/**'
+      - 'native/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
   workflow_dispatch:
 
 concurrency:

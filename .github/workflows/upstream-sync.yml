@@ -61,5 +61,5 @@ jobs:
           set -euo pipefail
           gh workflow run macos-dmg.yml --ref main
           gh workflow run windows-exe.yml --ref main
-          gh workflow run android.yml --ref main
+          gh workflow run android-arm64.yml --ref main
           gh workflow run tv.yml --ref main
