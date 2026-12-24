@@ -2,6 +2,7 @@ package com.music.laya.playback.karaoke
 
 import com.music.laya.platform.ConcurrentMap
 import com.music.laya.platform.nanoTime
+import com.music.laya.playback.BackgroundBatterySaver
 import com.music.laya.playback.Karaoke
 import com.music.laya.playback.VocalStems
 import com.music.laya.playback.smart.AnalysisLog
@@ -170,7 +171,7 @@ object KaraokeStems {
                 .getOrNull()
             if (job == null) {
                 idle()
-                wakeup.await(IDLE_WAIT_MS)
+                wakeup.await(if (BackgroundBatterySaver.active.value) IDLE_WAIT_SAVER_MS else IDLE_WAIT_MS)
                 continue
             }
             idleSince = 0L
@@ -185,12 +186,23 @@ object KaraokeStems {
      */
     private fun alignLoop() {
         while (true) {
+            var busy = false
             runCatching {
-                for (stems in live.values) if (stems.captured) stems.align()
+                if (BackgroundBatterySaver.active.value) {
+                    // Saver on + background: stop inference now and do not
+                    // keep a 20ms alignment poll alive for nobody.
+                    separator?.abort()
+                    return@runCatching
+                }
+                for (stems in live.values) if (stems.captured) {
+                    busy = true
+                    stems.align()
+                }
                 val (stems, index) = running ?: return@runCatching
+                busy = true
                 if (!stems.wants(index)) separator?.abort()
             }.onFailure { AnalysisLog.warn("Karaoke alignment failed", it) }
-            sleepMillis(ALIGN_POLL_MS)
+            sleepMillis(if (busy) ALIGN_POLL_MS else ALIGN_IDLE_MS)
         }
     }
 
@@ -205,6 +217,7 @@ object KaraokeStems {
     }
 
     private fun nextJob(): (() -> Unit)? {
+        if (BackgroundBatterySaver.active.value) return null
         val enabled = Karaoke.enabled.value
         if (!enabled && !Karaoke.warm.value) return null
         if (!KaraokeModel.installed) return null
@@ -243,6 +256,8 @@ object KaraokeStems {
     internal const val SEEK_PREROLL_SECONDS = 10
     internal const val CROSSFADE_FRAMES = 1_024
     private const val IDLE_WAIT_MS = 250L
+    private const val IDLE_WAIT_SAVER_MS = 5_000L
+    private const val ALIGN_IDLE_MS = 1_000L
     private const val ALIGN_POLL_MS = 20L
     private const val ACTIVE_NANOS = 15_000_000_000L
     internal const val RETRY_NANOS = 3_000_000_000L

@@ -1118,6 +1118,8 @@
     <string name="unmute">Ativar som</string>
     <string name="automix_model">Modelo do Automix</string>
     <string name="karaoke_model">Modelo de karaokê</string>
+    <string name="background_battery_saver">Save battery in background</string>
+    <string name="background_battery_saver_subtitle">Pause karaoke, effects and Automix analysis while Laya is in the background. Turn off to listen to karaoke in the background.</string>
     <string name="model_missing">Não baixado · %1$d MB. É baixado quando você ativa.</string>
     <string name="model_downloading">Baixando… %1$d%</string>
     <string name="model_ready">Baixado · %1$d MB neste dispositivo</string>

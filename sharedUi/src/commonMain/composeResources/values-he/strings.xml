@@ -1118,6 +1118,8 @@
     <string name="unmute">בטל השתקה</string>
     <string name="automix_model">מודל Automix</string>
     <string name="karaoke_model">מודל קריוקי</string>
+    <string name="background_battery_saver">Save battery in background</string>
+    <string name="background_battery_saver_subtitle">Pause karaoke, effects and Automix analysis while Laya is in the background. Turn off to listen to karaoke in the background.</string>
     <string name="model_missing">לא הורד · %1$d MB. יורד כשמפעילים אותו.</string>
     <string name="model_downloading">מוריד… %1$d%</string>
     <string name="model_ready">הורד · %1$d MB במכשיר הזה</string>

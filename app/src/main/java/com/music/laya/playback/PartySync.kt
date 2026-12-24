@@ -1128,4 +1128,5 @@ internal fun effectivePlaybackSpeed(): Float =
 
 /** @see effectivePlaybackSpeed */
 internal fun effectiveSkipSilence(): Boolean =
-    AppSettings.skipSilence.value && !ListenTogether.state.value.inParty
+    AppSettings.skipSilence.value && !ListenTogether.state.value.inParty &&
+        !BackgroundBatterySaver.active.value

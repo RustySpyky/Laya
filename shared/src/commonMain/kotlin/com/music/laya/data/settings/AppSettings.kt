@@ -417,6 +417,15 @@ object AppSettings {
     /** The reverb's room and level. */
     val reverb = MutableStateFlow(ReverbSettings.DEFAULT)
 
+    /**
+     * Fork patch: save battery while Android is backgrounded. Default on.
+     * Playback continues, but karaoke separation/DSP, transpose, other
+     * per-sample effects, Automix analysis and lyrics polling pause until
+     * Laya returns to foreground. Off deliberately allows background
+     * karaoke-processed listening.
+     */
+    val backgroundBatterySaver = MutableStateFlow(true)
+
     val playbackSpeed = MutableStateFlow(1.0f)
     val themeMode = MutableStateFlow(ThemeMode.DARK)
 
@@ -1104,6 +1113,8 @@ object AppSettings {
             prefs.edit().putFloat(KEY_KARAOKE_LEVEL, level).apply()
         }
         reverb.value = ReverbSettings.decode(prefs.getString(KEY_REVERB, null))
+        backgroundBatterySaver.value = prefs.getBoolean(KEY_BACKGROUND_BATTERY_SAVER, true)
+        com.music.laya.playback.BackgroundBatterySaver.setSaverEnabled(backgroundBatterySaver.value)
         playbackSpeed.value = prefs.getFloat(KEY_SPEED, 1.0f)
         themeMode.value = runCatching {
             ThemeMode.valueOf(prefs.getString(KEY_THEME, null) ?: "DARK")
@@ -1424,6 +1435,12 @@ object AppSettings {
     fun setReverbEnabled(value: Boolean) {
         reverbEnabled.value = value
         prefs.edit().putBoolean(KEY_REVERB_ENABLED, value).apply()
+    }
+
+    fun setBackgroundBatterySaver(value: Boolean) {
+        backgroundBatterySaver.value = value
+        com.music.laya.playback.BackgroundBatterySaver.setSaverEnabled(value)
+        prefs.edit().putBoolean(KEY_BACKGROUND_BATTERY_SAVER, value).apply()
     }
 
     /**
@@ -2476,6 +2493,7 @@ object AppSettings {
     private const val KEY_REVERB_ENABLED = "reverb_enabled"
     private const val KEY_KARAOKE_ENABLED = "karaoke_enabled"
     private const val KEY_KARAOKE_LEVEL = "karaoke_level"
+    private const val KEY_BACKGROUND_BATTERY_SAVER = "background_battery_saver"
     private const val KEY_REVERB = "reverb"
     private const val KEY_SPEED = "playback_speed"
     private const val KEY_THEME = "theme_mode"

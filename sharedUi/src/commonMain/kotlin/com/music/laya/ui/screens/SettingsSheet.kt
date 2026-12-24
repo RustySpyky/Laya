@@ -221,6 +221,7 @@ fun SettingsScreen(
     val dolbyAtmosSupported = host.playsDolbyAtmos
     val spatialAudio by AppSettings.spatialAudio.collectAsStateWithLifecycle()
     val reverbEnabled by AppSettings.reverbEnabled.collectAsStateWithLifecycle()
+    val backgroundBatterySaver by AppSettings.backgroundBatterySaver.collectAsStateWithLifecycle()
     val reverb by AppSettings.reverb.collectAsStateWithLifecycle()
     val nerdStats by AppSettings.showNerdStats.collectAsStateWithLifecycle()
     val bestPart by AppSettings.showBestPart.collectAsStateWithLifecycle()
@@ -865,6 +866,25 @@ fun SettingsScreen(
             val karaokeModelTitle = stringResource(Res.string.karaoke_model)
             row(karaokeModelTitle, "karaoke", "model", "download", "storage", "vocals") {
                 ModelRow(karaokeModelTitle, ModelDownloads.karaoke) {}
+            }
+            val backgroundBatterySaverTitle = stringResource(Res.string.background_battery_saver)
+            row(backgroundBatterySaverTitle, "battery", "background", "karaoke", "power", "saver") {
+                SettingsRow(
+                    icon = Icons.Rounded.Tune,
+                    title = backgroundBatterySaverTitle,
+                    subtitle = stringResource(Res.string.background_battery_saver_subtitle),
+                    trailing = {
+                        Switch(
+                            checked = backgroundBatterySaver,
+                            onCheckedChange = AppSettings::setBackgroundBatterySaver,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                checkedBorderColor = MaterialTheme.colorScheme.primary,
+                            ),
+                        )
+                    },
+                    onClick = { AppSettings.setBackgroundBatterySaver(!backgroundBatterySaver) },
+                )
             }
             val skipSilenceTitle = stringResource(Res.string.skip_silence)
             row(skipSilenceTitle, "silence") {

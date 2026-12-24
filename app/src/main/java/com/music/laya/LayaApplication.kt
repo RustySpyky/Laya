@@ -180,6 +180,7 @@ class LayaApplication : Application(), SingletonImageLoader.Factory {
             CoroutineScope(Dispatchers.IO).launch { Innertube.ensureSessionScope() }
         }
         AppSettings.init(this, authStore)
+        installBackgroundBatterySaver()
         // Automix's and karaoke's models, downloaded when each is first switched on, into
         // filesDir: where earlier builds unpacked the bundled copies, so an update keeps them.
         com.music.laya.playback.ModelDownloads.install(
@@ -405,4 +406,38 @@ class LayaApplication : Application(), SingletonImageLoader.Factory {
             )
         }
     }
+    /**
+     * Fork patch: feed Android process visibility to the background battery
+     * saver. TV stays "foreground" for this purpose: it is a plugged-in
+     * appliance and sing-first behaviour must not be suspended by lifecycle
+     * quirks. Phones/tablets report background on process stop (screen off
+     * or another app in front), foreground on process start.
+     */
+    private fun installBackgroundBatterySaver() {
+        val saver = com.music.laya.playback.BackgroundBatterySaver
+        val isTv = (resources.configuration.uiMode and
+            android.content.res.Configuration.UI_MODE_TYPE_MASK) ==
+            android.content.res.Configuration.UI_MODE_TYPE_TELEVISION ||
+            packageManager.hasSystemFeature(android.content.pm.PackageManager.FEATURE_LEANBACK)
+        if (isTv) {
+            saver.setAppForeground(true)
+            return
+        }
+        // Application.onCreate runs before any activity starts, including
+        // widget/service cold starts. Start backgrounded; ProcessLifecycle
+        // flips it as soon as a screen actually comes up.
+        saver.setAppForeground(false)
+        androidx.lifecycle.ProcessLifecycleOwner.get().lifecycle.addObserver(
+            object : androidx.lifecycle.DefaultLifecycleObserver {
+                override fun onStart(owner: androidx.lifecycle.LifecycleOwner) {
+                    saver.setAppForeground(true)
+                }
+
+                override fun onStop(owner: androidx.lifecycle.LifecycleOwner) {
+                    saver.setAppForeground(false)
+                }
+            },
+        )
+    }
+
 }

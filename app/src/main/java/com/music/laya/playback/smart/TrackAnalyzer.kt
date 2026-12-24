@@ -97,7 +97,8 @@ class TrackAnalyzer(private val context: Context, private val cache: AudioCache)
      * whole track only to find no model to run.
      */
     private val stopped: Boolean
-        get() = ListenTogether.state.value.inParty ||
+        get() = com.music.laya.playback.BackgroundBatterySaver.active.value ||
+            ListenTogether.state.value.inParty ||
             !com.music.laya.playback.ModelDownloads.ready(com.music.laya.playback.ModelDownloads.automix)
 
     /**

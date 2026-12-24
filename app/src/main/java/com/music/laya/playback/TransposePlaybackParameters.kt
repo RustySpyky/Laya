@@ -16,13 +16,13 @@ internal fun transposePitchFactor(semitones: Int): Float =
 
 /** [Player.setPlaybackSpeed] resets pitch to 1; speed writes must not drop transpose. */
 internal fun Player.setSpeedPreservingTranspose(speed: Float) {
-    playbackParameters = PlaybackParameters(speed, transposePitchFactor(Karaoke.transpose.value))
+    playbackParameters = PlaybackParameters(speed, transposePitchFactor(BackgroundBatterySaver.effectiveTranspose(Karaoke.transpose.value)))
 }
 
 /** Apply the current transpose without disturbing this player's speed (crossfade rates differ). */
 internal fun Player.applyTransposePreservingSpeed() {
     playbackParameters = PlaybackParameters(
         playbackParameters.speed,
-        transposePitchFactor(Karaoke.transpose.value),
+        transposePitchFactor(BackgroundBatterySaver.effectiveTranspose(Karaoke.transpose.value)),
     )
 }

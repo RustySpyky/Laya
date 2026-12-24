@@ -798,7 +798,7 @@ class CrossfadeController(
         // measurement is the same either way, so it may as well be made during
         // the loop rather than after it.
         if (player.repeatMode == Player.REPEAT_MODE_ONE) {
-            if (AppSettings.smartFadeEnabled.value) requestAnalysisAround(player, duration)
+            if (smartFadeEffective()) requestAnalysisAround(player, duration)
             // Stale otherwise: the marker would keep describing the transition
             // planned for this pair before the loop went on, at a point the
             // playhead now runs past on every lap without anything happening.
@@ -810,7 +810,7 @@ class CrossfadeController(
         // length: it decides its own duration from each pair of tracks (beats,
         // tempo, structure), so requiring a nonzero [AppSettings.crossfadeSeconds]
         // first would tie an automatic feature to a manual one it doesn't use.
-        if (AppSettings.smartFadeEnabled.value) {
+        if (smartFadeEffective()) {
             considerSmartTransition(duration)
             return
         }
@@ -1573,7 +1573,7 @@ class CrossfadeController(
         // [configuredFadeMs] at zero, and reading that as "turned off" would
         // end every Automix on its first tick.
         val settingSwitchedOff = if (smartFadeActive) {
-            !AppSettings.smartFadeEnabled.value
+            !smartFadeEffective()
         } else {
             configuredFadeMs() <= 0L
         }
@@ -1844,7 +1844,7 @@ class CrossfadeController(
 
     /** Still a next track, still playing, still switched on — by whichever setting armed this one. */
     private fun stillWorthFading(): Boolean {
-        val stillOn = if (smartFadeActive) AppSettings.smartFadeEnabled.value else configuredFadeMs() > 0L
+        val stillOn = if (smartFadeActive) smartFadeEffective() else configuredFadeMs() > 0L
         return stillOn && (outgoing ?: active()).hasNextMediaItem()
     }
 
@@ -1870,6 +1870,10 @@ class CrossfadeController(
     // ---- Numbers ------------------------------------------------------------
 
     private fun configuredFadeMs(): Long = AppSettings.crossfadeSeconds.value * 1000L
+
+    /** Automix analysis/blending is optional heavy work under the saver. */
+    private fun smartFadeEffective(): Boolean =
+        AppSettings.smartFadeEnabled.value && !BackgroundBatterySaver.active.value
 
     /**
      * The configured length, kept off tracks too short to spend it on. A fade

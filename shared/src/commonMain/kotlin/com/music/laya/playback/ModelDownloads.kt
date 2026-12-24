@@ -14,6 +14,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -100,8 +101,18 @@ object ModelDownloads {
         FileSystem.SYSTEM.createDirectories(directory)
         refresh(automix)
         refresh(karaoke)
-        scope.launch { automixOn.collect { if (it) download(automix) } }
-        scope.launch { Karaoke.enabled.collect { if (it) download(karaoke) } }
+        // Automatic model fetches are heavy background work too. Manual
+        // Settings downloads still call download() directly. When the app
+        // returns to foreground (or saver is turned off), these combines
+        // re-emit and the deferred fetch can proceed.
+        scope.launch {
+            combine(automixOn, BackgroundBatterySaver.active) { on, saver -> on && !saver }
+                .collect { if (it) download(automix) }
+        }
+        scope.launch {
+            combine(Karaoke.enabled, BackgroundBatterySaver.active) { on, saver -> on && !saver }
+                .collect { if (it) download(karaoke) }
+        }
     }
 
     /** Where [model] is, or null while it has not been downloaded. Any thread. */

@@ -1134,6 +1134,8 @@
     <string name="unmute">Включить звук</string>
     <string name="automix_model">Модель Автомикса</string>
     <string name="karaoke_model">Модель караоке</string>
+    <string name="background_battery_saver">Save battery in background</string>
+    <string name="background_battery_saver_subtitle">Pause karaoke, effects and Automix analysis while Laya is in the background. Turn off to listen to karaoke in the background.</string>
     <string name="model_missing">Не загружена · %1$d МБ. Загрузится при включении.</string>
     <string name="model_downloading">Загрузка… %1$d%</string>
     <string name="model_ready">Загружена · %1$d МБ на этом устройстве</string>

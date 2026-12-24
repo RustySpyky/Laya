@@ -1106,6 +1106,8 @@
     <string name="unmute">Bunyikan</string>
     <string name="automix_model">Model Automix</string>
     <string name="karaoke_model">Model karaoke</string>
+    <string name="background_battery_saver">Save battery in background</string>
+    <string name="background_battery_saver_subtitle">Pause karaoke, effects and Automix analysis while Laya is in the background. Turn off to listen to karaoke in the background.</string>
     <string name="model_missing">Belum diunduh · %1$d MB. Diunduh saat Anda menyalakannya.</string>
     <string name="model_downloading">Mengunduh… %1$d%</string>
     <string name="model_ready">Sudah diunduh · %1$d MB di perangkat ini</string>

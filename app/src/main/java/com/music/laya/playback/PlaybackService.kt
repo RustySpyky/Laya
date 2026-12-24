@@ -3516,7 +3516,9 @@ class PlaybackService : MediaLibraryService() {
      */
     private fun bindKaraoke(karaoke: KaraokeProcessor, item: MediaItem?) {
         val uri = item?.localConfiguration?.uri
-        if (uri == null || !(Karaoke.enabled.value || Karaoke.warm.value)) {
+        if (uri == null || BackgroundBatterySaver.active.value ||
+            !(Karaoke.enabled.value || Karaoke.warm.value)
+        ) {
             karaoke.bind(null)
             return
         }
@@ -7361,7 +7363,11 @@ class PlaybackService : MediaLibraryService() {
         }
         scope.launch {
             // Re-applied on joining or leaving a party too: see [effectiveSkipSilence].
-            combine(AppSettings.skipSilence, ListenTogether.state.map { it.inParty }) { _, _ -> effectiveSkipSilence() }
+            combine(
+                AppSettings.skipSilence,
+                ListenTogether.state.map { it.inParty },
+                BackgroundBatterySaver.active,
+            ) { _, _, _ -> effectiveSkipSilence() }
                 .distinctUntilChanged()
                 .collect { on -> eachPlayer { it.skipSilenceEnabled = on } }
         }
@@ -7456,14 +7462,15 @@ class PlaybackService : MediaLibraryService() {
             }
         }
         scope.launch {
-            AppSettings.spatialAudio.collect { applySpatialAudioEnabled() }
+            combine(AppSettings.spatialAudio, BackgroundBatterySaver.active) { _, _ -> }
+                .collect { applySpatialAudioEnabled() }
         }
         scope.launch {
             // StateFlows, so the first emission is the stored state: the
             // processors are aimed before the first track starts, and every
             // later flip — Settings or the player's toggle — lands on the next
             // audio block without touching playback.
-            combine(AppSettings.reverbEnabled, AppSettings.reverb) { _, _ -> }
+            combine(AppSettings.reverbEnabled, AppSettings.reverb, BackgroundBatterySaver.active) { _, _, _ -> }
                 .collect { applyReverb() }
         }
         scope.launch {
@@ -7476,14 +7483,18 @@ class PlaybackService : MediaLibraryService() {
                 Karaoke.transpose,
                 AppSettings.independentVolume,
                 AppSettings.appVolume,
+                BackgroundBatterySaver.active,
             ) { effectsNeedPcm() }
                 .distinctUntilChanged()
                 .collect { decodeIfBitstream() }
         }
         scope.launch {
-            Karaoke.enabled.collect { enabled ->
+            combine(Karaoke.enabled, BackgroundBatterySaver.active) { enabled, saver ->
+                enabled && !saver
+            }.collect { enabled ->
                 karaokeA.setEnabled(enabled)
                 karaokeB.setEnabled(enabled)
+                if (!enabled) Karaoke.reportNeural(false)
             }
         }
         scope.launch {
@@ -7496,14 +7507,16 @@ class PlaybackService : MediaLibraryService() {
             // Transpose is per-song: Karaoke.trackChanged resets it to 0, and
             // this collector lands that reset (and every slider move) on both
             // players, preserving each one's speed for crossfade beatmatching.
-            Karaoke.transpose.collect {
+            combine(Karaoke.transpose, BackgroundBatterySaver.active) { _, _ -> }.collect {
                 eachPlayer { player -> player.applyTransposePreservingSpeed() }
             }
         }
         scope.launch {
             // Switching on, or the lyrics coming up, binds whatever is playing now;
             // after that each player rebinds as its track changes.
-            combine(Karaoke.enabled, Karaoke.warm) { enabled, warm -> enabled || warm }
+            combine(Karaoke.enabled, Karaoke.warm, BackgroundBatterySaver.active) { enabled, warm, saver ->
+                !saver && (enabled || warm)
+            }
                 .distinctUntilChanged().collect {
                 for ((built, karaoke) in karaokeOf.entries.toList()) bindKaraoke(karaoke, built.currentMediaItem)
             }
@@ -7511,6 +7524,17 @@ class PlaybackService : MediaLibraryService() {
         scope.launch {
             AppSettings.loudnessNormalization.collect {
                 setupLoudness(player?.currentMediaItem?.mediaId)
+            }
+        }
+        scope.launch {
+            BackgroundBatterySaver.active.collect { saver ->
+                if (saver && !AppSettings.lockScreenPlayer.value) {
+                    serviceLyricsJob?.cancel()
+                    stopLyricsTicker()
+                } else if (!saver) {
+                    loadLyricsForCurrentTrack()
+                    if (player?.isPlaying == true) startLyricsTicker()
+                }
             }
         }
         scope.launch {
@@ -7539,6 +7563,7 @@ class PlaybackService : MediaLibraryService() {
                 AppSettings.equalizerFocused,
                 AppSettings.equalizerBalance,
                 AppSettings.equalizerBands,
+                BackgroundBatterySaver.active,
             ) { }.collect { applyEqualizer() }
         }
     }
@@ -7557,7 +7582,7 @@ class PlaybackService : MediaLibraryService() {
      * audio thread is the one place that must not do that.
      */
     private fun applyEqualizer() {
-        val enabled = AppSettings.equalizerEnabled.value
+        val enabled = AppSettings.equalizerEnabled.value && !BackgroundBatterySaver.active.value
         val curve = when (AppSettings.equalizerMode.value) {
             EqualizerMode.DYNAMIC -> toneCurve(
                 x = AppSettings.equalizerToneX.value,
@@ -7573,7 +7598,7 @@ class PlaybackService : MediaLibraryService() {
 
     /** Aims both reverbs, for the reason [applyEqualizer] aims both equalisers. */
     private fun applyReverb() {
-        val enabled = AppSettings.reverbEnabled.value
+        val enabled = AppSettings.reverbEnabled.value && !BackgroundBatterySaver.active.value
         val settings = AppSettings.reverb.value
         reverbA.setTarget(enabled, settings)
         reverbB.setTarget(enabled, settings)
@@ -7581,8 +7606,9 @@ class PlaybackService : MediaLibraryService() {
 
     /** Read on the playback thread by [PrecisionAudioSink]: StateFlow values only. */
     private fun effectsNeedPcm(): Boolean =
-        AppSettings.reverbEnabled.value || AppSettings.equalizerEnabled.value || Karaoke.enabled.value ||
-            Karaoke.transpose.value != 0 ||
+        (!BackgroundBatterySaver.active.value &&
+            (AppSettings.reverbEnabled.value || AppSettings.equalizerEnabled.value ||
+                Karaoke.enabled.value || Karaoke.transpose.value != 0)) ||
             // "In-app volume" below full: a bitstream's level can't be turned down, its decoded PCM can.
             AppSettings.appGain() < 1f
 
@@ -7609,7 +7635,8 @@ class PlaybackService : MediaLibraryService() {
      * processors are kept in lockstep rather than tracking a role swap.
      */
     private fun applySpatialAudioEnabled() {
-        val enabled = AppSettings.spatialAudio.value && !activeTrackIsDolbyAtmos
+        val enabled = AppSettings.spatialAudio.value && !activeTrackIsDolbyAtmos &&
+            !BackgroundBatterySaver.active.value
         spatialAudioProcessorA.enabled = enabled
         spatialAudioProcessorB.enabled = enabled
     }
@@ -8153,6 +8180,15 @@ class PlaybackService : MediaLibraryService() {
             stopLyricsTicker()
             return
         }
+        if (BackgroundBatterySaver.active.value && !AppSettings.lockScreenPlayer.value) {
+            // Basic background playback: no lyrics network fetch and no
+            // 500ms subtitle ticker for a screen nobody is looking at.
+            // Foreground return reloads via the saver collector.
+            serviceLyricsJob?.cancel()
+            serviceLyrics = null
+            stopLyricsTicker()
+            return
+        }
 
         val trackDurationMs = (player?.duration ?: 0L).takeIf { it > 0 } ?: 0L
 
@@ -8191,6 +8227,7 @@ class PlaybackService : MediaLibraryService() {
     }
 
     private fun startLyricsTicker() {
+        if (BackgroundBatterySaver.active.value && !AppSettings.lockScreenPlayer.value) return
         if (lyricsTickerJob?.isActive == true) return
         lyricsTickerJob = scope.launch(Dispatchers.Main) {
             while (isActive) {

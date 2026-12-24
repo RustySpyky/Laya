@@ -29,7 +29,7 @@ object Karaoke {
 
     /** Hands a processor's [KaraokeProcessor.isUsingStems] to [neural]. From the audio thread. */
     fun reportNeural(value: Boolean) {
-        _neural.value = value && _enabled.value
+        _neural.value = value && BackgroundBatterySaver.effectiveKaraokeEnabled(_enabled.value)
     }
 
     @Volatile
@@ -87,7 +87,10 @@ object Karaoke {
         }
         val released = AtomicBoolean(false)
         return {
-            if (released.compareAndSet(false, true) && showing.decrementAndFetch() == 0) _warm.value = false
+            if (released.compareAndSet(false, true) && showing.decrementAndFetch() == 0) {
+                _warm.value = false
+                com.music.laya.playback.karaoke.KaraokeStems.wake()
+            }
         }
     }
 
@@ -124,6 +127,6 @@ object Karaoke {
 
     /** Hands a processor's verdict to [unavailable]. From the audio thread. */
     fun reportUnavailable(value: Boolean) {
-        _unavailable.value = value && _enabled.value
+        _unavailable.value = value && BackgroundBatterySaver.effectiveKaraokeEnabled(_enabled.value)
     }
 }

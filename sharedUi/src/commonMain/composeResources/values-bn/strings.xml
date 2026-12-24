@@ -1112,6 +1112,8 @@
     <string name="unmute">আনমিউট</string>
     <string name="automix_model">অটোমিক্স মডেল</string>
     <string name="karaoke_model">কারাওকে মডেল</string>
+    <string name="background_battery_saver">Save battery in background</string>
+    <string name="background_battery_saver_subtitle">Pause karaoke, effects and Automix analysis while Laya is in the background. Turn off to listen to karaoke in the background.</string>
     <string name="model_missing">ডাউনলোড করা হয়নি · %1$d MB। চালু করলে ডাউনলোড হবে।</string>
     <string name="model_downloading">ডাউনলোড হচ্ছে… %1$d%</string>
     <string name="model_ready">ডাউনলোড হয়েছে · এই ডিভাইসে %1$d MB</string>

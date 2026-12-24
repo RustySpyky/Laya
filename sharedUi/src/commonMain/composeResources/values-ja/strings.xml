@@ -1106,6 +1106,8 @@
     <string name="unmute">ミュート解除</string>
     <string name="automix_model">オートミックスのモデル</string>
     <string name="karaoke_model">カラオケのモデル</string>
+    <string name="background_battery_saver">Save battery in background</string>
+    <string name="background_battery_saver_subtitle">Pause karaoke, effects and Automix analysis while Laya is in the background. Turn off to listen to karaoke in the background.</string>
     <string name="model_missing">未ダウンロード · %1$d MB。オンにするとダウンロードされます。</string>
     <string name="model_downloading">ダウンロード中… %1$d%</string>
     <string name="model_ready">ダウンロード済み · このデバイスで %1$d MB を使用</string>

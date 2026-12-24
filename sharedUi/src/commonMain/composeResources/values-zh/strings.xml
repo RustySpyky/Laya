@@ -1106,6 +1106,8 @@
     <string name="unmute">取消静音</string>
     <string name="automix_model">Automix 模型</string>
     <string name="karaoke_model">卡拉 OK 模型</string>
+    <string name="background_battery_saver">Save battery in background</string>
+    <string name="background_battery_saver_subtitle">Pause karaoke, effects and Automix analysis while Laya is in the background. Turn off to listen to karaoke in the background.</string>
     <string name="model_missing">未下载 · %1$d MB。开启时下载。</string>
     <string name="model_downloading">正在下载… %1$d%</string>
     <string name="model_ready">已下载 · 在此设备上占用 %1$d MB</string>

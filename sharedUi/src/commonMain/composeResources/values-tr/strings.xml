@@ -1118,6 +1118,8 @@
     <string name="unmute">Sesi aç</string>
     <string name="automix_model">Automix modeli</string>
     <string name="karaoke_model">Karaoke modeli</string>
+    <string name="background_battery_saver">Save battery in background</string>
+    <string name="background_battery_saver_subtitle">Pause karaoke, effects and Automix analysis while Laya is in the background. Turn off to listen to karaoke in the background.</string>
     <string name="model_missing">İndirilmedi · %1$d MB. Açtığınızda indirilir.</string>
     <string name="model_downloading">İndiriliyor… %%1$d</string>
     <string name="model_ready">İndirildi · bu cihazda %1$d MB</string>
