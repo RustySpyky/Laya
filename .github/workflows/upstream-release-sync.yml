@@ -11,6 +11,11 @@ on:
   schedule:
     - cron: "23 3 * * 2"
   workflow_dispatch:
+    inputs:
+      force_build:
+        description: Build even if the latest upstream release is already merged (e.g. a previous build was lost to runner capacity)
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -70,7 +75,7 @@ jobs:
   build:
     name: Build signed prod arm64 APK
     needs: sync
-    if: needs.sync.outputs.changed == 'true'
+    if: needs.sync.outputs.changed == 'true' || inputs.force_build
     runs-on: ubuntu-latest
     env:
       LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
