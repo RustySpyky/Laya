@@ -1,0 +1,113 @@
+name: Upstream release sync
+
+# Release-gated upstream sync for Ryan's fork of impin2rex/Laya.
+# Weekly: if upstream published a new (non-prerelease) release tag that is
+# not yet merged into main, merge that tag, push, and build in this same
+# run (pushes made with GITHUB_TOKEN do not trigger other workflows).
+# Clean merge -> build artifact named with the upstream version.
+# Conflict -> run fails visibly; main is left untouched.
+# Already merged -> quiet success, no build. Artifacts only, no Releases.
+on:
+  schedule:
+    - cron: "23 3 * * 2"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upstream-release-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Merge latest upstream release if new
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.merge.outputs.changed }}
+      tag: ${{ steps.merge.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check for a new upstream release and merge it
+        id: merge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          UPSTREAM: impin2rex/Laya
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          # Latest non-prerelease upstream release with a version tag
+          # (skips nightlies and non-version releases like models-v1).
+          TAG=$(gh api "repos/$UPSTREAM/releases?per_page=30" \
+            --jq '[.[] | select(.prerelease == false and .draft == false and (.tag_name | test("^v[0-9]")))][0].tag_name // empty')
+          if [ -z "$TAG" ]; then
+            echo "No upstream version release found; nothing to do."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "Latest upstream release: $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          git remote add upstream "https://github.com/$UPSTREAM.git"
+          git fetch upstream "refs/tags/$TAG:refs/tags/upstream-$TAG"
+          TARGET=$(git rev-parse "refs/tags/upstream-$TAG^{commit}")
+          if git merge-base --is-ancestor "$TARGET" HEAD; then
+            echo "Upstream $TAG is already merged into main; nothing to do."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! git merge --no-edit -m "Merge upstream $UPSTREAM $TAG" "$TARGET"; then
+            echo "::error::Merge conflict merging upstream $TAG into main. Conflicting files:"
+            git diff --name-only --diff-filter=U || true
+            echo "Resolve manually; fork patches were left untouched."
+            exit 1
+          fi
+          git push origin HEAD:main
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build signed prod arm64 APK
+    needs: sync
+    if: needs.sync.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    env:
+      LISTEN_TOGETHER_SERVER: ${{ secrets.LISTEN_TOGETHER_SERVER }}
+      SIGNATURE_API_URL: ${{ secrets.SIGNATURE_API_URL }}
+      LASTFM_API_KEY: ${{ secrets.LASTFM_API_KEY }}
+      LASTFM_SECRET: ${{ secrets.LASTFM_SECRET }}
+      LOSSLESS_USER_AGENT: ${{ vars.LOSSLESS_USER_AGENT }}
+      NIGHTLY_URL: ${{ secrets.NIGHTLY_URL }}
+      NIGHTLY_TOKEN: ${{ secrets.NIGHTLY_TOKEN }}
+      NIGHTLY_UA: ${{ vars.NIGHTLY_UA }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: gradle
+      - name: Setup signing keystore
+        run: |
+          echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > laya-release.jks
+          {
+            echo "storeFile=laya-release.jks"
+            echo "storePassword=${{ secrets.KEYSTORE_PASSWORD }}"
+            echo "keyAlias=${{ secrets.KEY_ALIAS }}"
+            echo "keyPassword=${{ secrets.KEY_PASSWORD }}"
+          } > keystore.properties
+      - run: chmod +x gradlew
+      - name: Unit tests
+        run: ./gradlew :app:testProdDebugUnitTest --configure-on-demand
+      - name: Build Signed Prod Release APK
+        run: ./gradlew :app:assembleProdRelease --configure-on-demand
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: laya-prod-release-signed-${{ needs.sync.outputs.tag }}
+          path: app/build/outputs/apk/prod/release/app-prod-arm64-v8a-release.apk
+          if-no-files-found: error
